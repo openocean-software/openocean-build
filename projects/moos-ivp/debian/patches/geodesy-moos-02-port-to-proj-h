@@ -1,0 +1,224 @@
+Description: MOOSGeodesy: use PROJ's current API (proj.h)
+ MOOSGeodesyProj.cpp used proj_api.h, which PROJ 8 removed, so
+ MOOSGEODESY_USE_PROJ could only be built against PROJ 7 or older, or a
+ PROJ 5.2.0 downloaded during the build. Port it to proj.h, for PROJ 8 and
+ later: one UTM projection, in a PROJ context of its own, does both
+ directions, where there was a pair of projections for pj_transform(). It is
+ kept in the two pointers the header already has, so the class layout does
+ not change.
+ .
+ Degrees are converted with proj_torad() and proj_todeg() rather than the
+ header's deg2rad, which is derived from a PI of 3.14159265 and puts
+ positions out by several millimetres.
+ .
+ CMake looks for proj.h instead of proj_api.h, and refuses to fetch PROJ
+ 5.2.0, which lacks part of this API.
+Author: Toby Schneider <toby@gobysoft.org>
+Forwarded: no
+Last-Update: 2026-11-30
+---
+--- a/MOOS_Jul2724/MOOSGeodesy/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSGeodesy/CMakeLists.txt
+@@ -53,7 +53,7 @@ if(MOOSGEODESY_USE_PROJ)
+ 
+     if(NOT MOOSGEODESY_FETCH_PROJ STREQUAL "on")
+         find_path(PROJ4_INCLUDE_DIR
+-            NAMES proj_api.h
++            NAMES proj.h
+             HINTS ${PROJ4_INCLUDE_DIRS}
+         )
+         find_library(PROJ4_LIBRARY
+@@ -69,6 +69,10 @@ if(MOOSGEODESY_USE_PROJ)
+     endif()
+ 
+     if(MOOSGEODESY_FETCH_PROJ_REQUIRED)
++        # MOOSGeodesyProj.cpp is ported to the proj.h API of PROJ 8 and
++        # later in this package, which the PROJ 5.2.0 fetched below lacks.
++        message(FATAL_ERROR
++            "This build of MOOSGeodesy needs a system PROJ 8 or later")
+         if(NOT DEFINED CPM_SOURCE_CACHE AND
+            NOT DEFINED ENV{CPM_SOURCE_CACHE})
+             if(DEFINED ENV{XDG_CACHE_HOME} AND
+@@ -89,9 +93,6 @@ if(MOOSGEODESY_USE_PROJ)
+ 
+         include(CPM)
+ 
+-        # MOOSGeodesy uses the legacy proj_api.h API, which was removed in
+-        # later PROJ releases. The patch makes the upstream 5.2.0 build
+-        # embeddable and compatible with current CMake releases.
+         CPMAddPackage(
+             NAME proj
+             VERSION 5.2.0
+@@ -126,8 +127,8 @@ if(MOOSGEODESY_USE_PROJ)
+         message(STATUS "MOOSGeodesy: using system PROJ: ${PROJ4_LIBRARY}")
+     else()
+         message(FATAL_ERROR
+-            "MOOSGEODESY_FETCH_PROJ=off requires a compatible system PROJ "
+-            "with the proj_api.h API. Set PROJ4_INCLUDE_DIRS and "
++            "MOOSGEODESY_FETCH_PROJ=off requires a system PROJ 8 or later "
++            "with the proj.h API. Set PROJ4_INCLUDE_DIRS and "
+             "PROJ4_LIB_PATH to provide it.")
+     endif()
+ endif()
+--- a/MOOS_Jul2724/MOOSGeodesy/libMOOSGeodesy/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSGeodesy/libMOOSGeodesy/CMakeLists.txt
+@@ -68,8 +68,6 @@ target_include_directories(${LIBNAME} PU
+     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+ if(MOOSGEODESY_USE_PROJ)
+     target_compile_definitions(${LIBNAME} PUBLIC MOOSGEODESY_IMPL=MOOSGEODESY_IMPL_PROJ)
+-    # PROJ 6+ deprecates `proj_api.h`
+-    target_compile_definitions(${LIBNAME} PRIVATE ACCEPT_USE_OF_DEPRECATED_PROJ_API_H)
+     target_include_directories(${LIBNAME} PRIVATE ${MOOSGEODESY_PROJ_INCLUDE_DIR})
+     target_link_libraries(${LIBNAME} LINK_PRIVATE ${MOOSGEODESY_PROJ_LIBRARY})
+ else()
+--- a/MOOS_Jul2724/MOOSGeodesy/libMOOSGeodesy/MOOSGeodesyProj.cpp
++++ b/MOOS_Jul2724/MOOSGeodesy/libMOOSGeodesy/MOOSGeodesyProj.cpp
+@@ -26,8 +26,54 @@
+ #include <limits>
+ #include <sstream>
+ #include <stdlib.h>
++#include <string>
+ 
+-#include <proj_api.h>
++#include <proj.h>
++
++namespace
++{
++// The UTM projection, in a PROJ context of its own so that each CMOOSGeodesy
++// can be used from a different thread.
++struct Projection
++{
++    PJ_CONTEXT* ctx;
++    PJ* utm;
++
++    explicit Projection(const std::string& definition)
++        : ctx(proj_context_create()),
++          utm(ctx ? proj_create(ctx, definition.c_str()) : NULL)
++    {
++    }
++    ~Projection()
++    {
++        if(utm)
++            proj_destroy(utm);
++        if(ctx)
++            proj_context_destroy(ctx);
++    }
++
++private:
++    Projection(const Projection&);
++    Projection& operator=(const Projection&);
++};
++
++// Forward takes (longitude, latitude) in radians to (easting, northing) in
++// meters, and inverse the reverse. On failure returns PROJ's reason.
++const char* transform(void* projection, PJ_DIRECTION direction,
++                      double& x, double& y)
++{
++    Projection* p = static_cast<Projection*>(projection);
++    // PROJ keeps the last error until it is reset
++    proj_errno_reset(p->utm);
++    PJ_COORD out = proj_trans(p->utm, direction, proj_coord(x, y, 0, 0));
++    int err = proj_errno(p->utm);
++    if(err)
++        return proj_context_errno_string(p->ctx, err);
++    x = out.xy.x;
++    y = out.xy.y;
++    return NULL;
++}
++}
+ 
+ bool CMOOSGeodesy::Initialise(double lat, double lon)
+ {
+@@ -48,28 +94,20 @@ bool CMOOSGeodesy::Initialise(double lat
+     if(lat < 0)
+         projUTM << " +south";
+ 
+-    ProjectionPtr utmProjection(
+-        pj_init_plus(projUTM.str().c_str()), pj_free);
+-    if(!utmProjection) {
++    std::shared_ptr<Projection> projection(new Projection(projUTM.str()));
++    if(!projection->utm) {
+         std::cerr << "Failed to initiate utm proj" << std::endl;
+         return false;
+     }
++    ProjectionPtr utmProjection(projection);
+ 
+-    ProjectionPtr latlongProjection(
+-        pj_init_plus("+proj=latlong +ellps=WGS84"), pj_free);
+-    if(!latlongProjection) {
+-        std::cerr << "Failed to initiate latlong proj" << std::endl;
+-        return false;
+-    }
+-
+-    double tempNorth = lat * deg2rad;
+-    double tempEast = lon * deg2rad;
+-    int err = pj_transform(latlongProjection.get(),
+-                           utmProjection.get(), 1, 1,
+-                           &tempEast, &tempNorth, NULL);
++    double tempNorth = proj_torad(lat);
++    double tempEast = proj_torad(lon);
++    const char* err = transform(utmProjection.get(), PJ_FWD,
++                                tempEast, tempNorth);
+     if(err) {
+         std::cerr << "Failed to transform datum, reason: "
+-                  << pj_strerrno(err) << std::endl;
++                  << err << std::endl;
+         return false;
+     }
+     if(!std::isfinite(tempEast) || !std::isfinite(tempNorth)) {
+@@ -83,8 +121,9 @@ bool CMOOSGeodesy::Initialise(double lat
+     SetOriginNorthing(tempNorth);
+     SetOriginEasting(tempEast);
+     SetUTMZone(utmZone);
++    // One PROJ object does both directions; the header's two pointers share it
+     m_utm_projection = utmProjection;
+-    m_latlong_projection = latlongProjection;
++    m_latlong_projection = utmProjection;
+     m_bSTEP_AFTER_INIT = true;
+ 
+     return true;
+@@ -109,15 +148,14 @@ bool CMOOSGeodesy::LatLong2LocalUTM(doub
+         return false;
+     }
+ 
+-    double tmpNorth = lat * deg2rad;
+-    double tmpEast = lon * deg2rad;
++    double tmpNorth = proj_torad(lat);
++    double tmpEast = proj_torad(lon);
+ 
+-    int err = pj_transform(m_latlong_projection.get(),
+-                           m_utm_projection.get(), 1, 1,
+-                           &tmpEast, &tmpNorth, NULL);
++    const char* err = transform(m_utm_projection.get(), PJ_FWD,
++                                tmpEast, tmpNorth);
+     if(err) {
+         std::cerr << "Failed to transform (lat,lon) = (" << lat << "," << lon
+-                  << "), reason: " << pj_strerrno(err) << std::endl;
++                  << "), reason: " << err << std::endl;
+         return false;
+     }
+     if(!std::isfinite(tmpEast) || !std::isfinite(tmpNorth)) {
+@@ -159,11 +197,10 @@ bool CMOOSGeodesy::UTM2LatLong(double df
+         return false;
+     }
+ 
+-    int err = pj_transform(m_utm_projection.get(),
+-                           m_latlong_projection.get(), 1, 1, &x, &y, NULL);
++    const char* err = transform(m_utm_projection.get(), PJ_INV, x, y);
+     if(err) {
+         std::cerr << "Failed to transform (x,y) = (" << dfX << "," << dfY
+-                  << "), reason: " << pj_strerrno(err) << std::endl;
++                  << "), reason: " << err << std::endl;
+         return false;
+     }
+     if(!std::isfinite(x) || !std::isfinite(y)) {
+@@ -172,7 +209,7 @@ bool CMOOSGeodesy::UTM2LatLong(double df
+         return false;
+     }
+ 
+-    dfLat = y * rad2deg;
+-    dfLong = x * rad2deg;
++    dfLat = proj_todeg(y);
++    dfLong = proj_todeg(x);
+     return true;
+ }

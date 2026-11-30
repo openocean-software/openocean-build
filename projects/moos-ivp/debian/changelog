@@ -4,9 +4,11 @@ moos-ivp (26.11.0~rc1-1) trixie; urgency=medium
   * Build from upstream's signed release tag rather than its tarball.
     Upstream no longer bundles PROJ, so nothing is repacked and the version
     loses its +dfsg.
-  * Build MOOSGeodesy with its own UTM implementation, as before
-    (MOOSGEODESY_USE_PROJ=OFF): it otherwise needs PROJ's proj_api.h, which
-    PROJ 8 removed, or downloads PROJ 5.2.0 during the build.
+  * Build MOOSGeodesy with PROJ (MOOSGEODESY_USE_PROJ), as upstream does by
+    default, against the distribution's libproj: a patch ports
+    MOOSGeodesyProj.cpp from proj_api.h, which PROJ 8 removed, to proj.h.
+    UTM positions differ from the 24.8.1 packages, which used MOOSGeodesy's
+    own implementation, by up to about a centimetre.
   * Drop the security and licence patches now upstream. pMarineViewer's
     MAX_NODE_COUNT (CVE-2026-85449) stays a patch.
   * libMOOSGeodesy moves to the multiarch library directory, and

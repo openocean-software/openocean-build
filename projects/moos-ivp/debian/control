@@ -10,7 +10,7 @@ Build-Depends: debhelper-compat (= 13),
                libtiff-dev,
                libfltk1.3-dev,
                fluid,
-               libproj-dev
+               libproj-dev (>= 8)
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Section: science

@@ -11,7 +11,19 @@ security:
   cpes: ["cpe:2.3:a:mit:moos-ivp"]
 
 install_test:
+  packages: [g++]
   commands:
     - command -v MOOSDB
     - command -v pHelmIvP
     - test -s /usr/share/ivp/missions.tgz
+    # MOOSGeodesy uses the distribution's PROJ, and gives its UTM position to the millimetre
+    # (MOOSGeodesy's own implementation is 5 mm north of it here), there and back
+    - ldd /usr/lib/*/libMOOSGeodesy.so.1 | grep -F libproj.so
+    - |
+      printf '%s\n' '#include "MOOS/libMOOSGeodesy/MOOSGeodesy.h"' '#include <cmath>' 'int main() {' \
+        '  CMOOSGeodesy g; double n, e, lat, lon;' \
+        '  if (!g.Initialise(42.358, -71.087) || !g.LatLong2LocalUTM(42.359, -71.086, n, e) || !g.UTM2LatLong(e, n, lat, lon)) return 1;' \
+        '  return std::fabs(g.GetOriginEasting() - 328128.2305) < 1e-3 && std::fabs(g.GetOriginNorthing() - 4691635.3077) < 1e-3 &&' \
+        '         std::fabs(e - 85.0821) < 1e-3 && std::fabs(n - 109.0212) < 1e-3 && std::fabs(lat - 42.359) < 1e-9 && std::fabs(lon + 71.086) < 1e-9 ? 0 : 2; }' > /tmp/utm.cpp
+    - g++ -o /tmp/utm /tmp/utm.cpp -lMOOSGeodesy
+    - /tmp/utm

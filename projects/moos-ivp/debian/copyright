@@ -69,7 +69,7 @@ Copyright: 2001-2005, 2026 Massachusetts Institute of Technology
 License: GPL-2+
 
 # CPM.cmake, which would download PROJ; unused, as the packages are built
-# without PROJ (debian/rules)
+# against the distribution's PROJ (debian/rules)
 Files: MOOS_Jul2724/MOOSGeodesy/cmake/CPM.cmake
 Copyright: 2019-2023 Lars Melchior and contributors
 License: Expat
