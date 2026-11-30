@@ -9,8 +9,6 @@ Forwarded: no
 Bug: https://nvd.nist.gov/vuln/detail/CVE-2026-85449
 Last-Update: 2026-11-13
 ---
-diff --git a/ivp/src/lib_marineview/VehicleSet.cpp b/ivp/src/lib_marineview/VehicleSet.cpp
-index 34eab581..01db916b 100644
 --- a/ivp/src/lib_marineview/VehicleSet.cpp
 +++ b/ivp/src/lib_marineview/VehicleSet.cpp
 @@ -40,6 +40,7 @@ VehicleSet::VehicleSet()
@@ -18,10 +16,10 @@ index 34eab581..01db916b 100644
    m_curr_time    = 0;
    m_history_size = 1000;
 +  m_max_node_count = 200;
+ }
  
-   m_xmin = 0;
-   m_xmax = 0;
-@@ -70,6 +71,12 @@ bool VehicleSet::setParam(string param, string value)
+ //-------------------------------------------------------------
+@@ -63,6 +64,12 @@ bool VehicleSet::setParam(string param,
        m_vehicles_active_name = value;
      }
    }
@@ -34,7 +32,7 @@ index 34eab581..01db916b 100644
    else if((param == "center_vehicle_name") || 
  	  (param == "vehicles_center_name")) {
      m_vehicles_center_name = value;
-@@ -518,9 +525,18 @@ bool VehicleSet::handleNodeReport(double local_time,
+@@ -491,9 +498,18 @@ bool VehicleSet::handleNodeReport(double
      return(false);
    }
  
@@ -54,11 +52,9 @@ index 34eab581..01db916b 100644
    if(m_vehicles_active_name == "")
      m_vehicles_active_name = vname;
    
-diff --git a/ivp/src/lib_marineview/VehicleSet.h b/ivp/src/lib_marineview/VehicleSet.h
-index d3b763e3..cb7531c0 100644
 --- a/ivp/src/lib_marineview/VehicleSet.h
 +++ b/ivp/src/lib_marineview/VehicleSet.h
-@@ -107,6 +107,9 @@ class VehicleSet
+@@ -100,6 +100,9 @@ class VehicleSet
    std::string m_vehicles_center_name;
  
    unsigned int m_history_size;
@@ -66,5 +62,5 @@ index d3b763e3..cb7531c0 100644
 +  // Ceiling on how many distinct vehicles may be tracked
 +  unsigned int m_max_node_count;
    double       m_curr_time;
+ };
  
-   double  m_xmin;

@@ -1,8 +1,11 @@
 upstream:
   git: https://github.com/moos-ivp/moos-ivp.git
 
-# Upstream release tarballs via debian/watch, repacked to drop the bundled proj.
-source: uscan
+# The release tag, fetched with git and signed by a maintainer.
+source: git
+release:
+  require_signed_tag: true
+  beta_tags: '^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)[0-9]+$'
 
 security:
   cpes: ["cpe:2.3:a:mit:moos-ivp"]

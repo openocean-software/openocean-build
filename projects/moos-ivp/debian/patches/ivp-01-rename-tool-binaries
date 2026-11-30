@@ -138,3 +138,17 @@
    ${MOOS_LIBRARIES}
    mbutil
    ${SYSTEM_LIBS})
+--- a/ivp/src/app_pluck/CMakeLists.txt
++++ b/ivp/src/app_pluck/CMakeLists.txt
+@@ -10,9 +10,9 @@ SET(SRC
+   main.cpp
+ )
+ 
+-ADD_EXECUTABLE(pluck ${SRC})
++ADD_EXECUTABLE(ivp_pluck ${SRC})
+ 
+-TARGET_LINK_LIBRARIES(pluck
++TARGET_LINK_LIBRARIES(ivp_pluck
+   mbutil
+   ${SYSTEM_LIBS}
+ )

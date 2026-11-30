@@ -34,6 +34,7 @@ The changelog version maps to the upstream tag with the project's `upstream.tag_
 |---|---|---|---|
 | openocean-messages | `0.0.1~beta.3-1` | `v0.0.1-beta.3` | beta |
 | moos-ivp | `24.8.1+dfsg-3` | `v24.8.1` | release |
+| moos-ivp | `26.11.0~rc1-1` | `v26.11.0-rc1` | beta |
 | dccl | `5.1.1-1` | `5.1.1` | release |
 | dccl | `5.2.0~rc1-1` | `5.2.0_rc1` | beta |
 

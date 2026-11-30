@@ -1,3 +1,6 @@
 usr/include/ivp
 usr/include/MOOS/libMOOSGeodesy
-usr/lib/lib*.so
+usr/lib/lib*.a
+usr/lib/*/libMOOSGeodesy.so
+usr/lib/*/cmake/MOOSGeodesy
+usr/lib/cmake/IVP

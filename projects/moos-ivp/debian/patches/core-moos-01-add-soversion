@@ -1,6 +1,6 @@
---- a/MOOS_Jul0519/MOOSCore/Core/libMOOS/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/libMOOS/CMakeLists.txt
-@@ -146,6 +146,7 @@ if(UNIX)
+--- a/MOOS_Jul2724/MOOSCore/Core/libMOOS/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/libMOOS/CMakeLists.txt
+@@ -140,6 +140,7 @@ if(UNIX)
          PUBLIC "${THREAD_LIB}"
          PRIVATE m
      )

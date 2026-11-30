@@ -1,3 +1,4 @@
 usr/bin/bhv2graphviz
 usr/bin/nsplug
+usr/bin/nspatch
 usr/bin/ivp_*

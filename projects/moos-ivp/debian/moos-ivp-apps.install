@@ -42,3 +42,6 @@ usr/bin/pMapMarkers
 usr/bin/pMissionHash
 usr/bin/uFldDelve
 usr/bin/uSimMarineV23
+usr/bin/pAutoPoke
+usr/bin/pSpoofNode
+usr/bin/uMayFinish
