@@ -25,8 +25,6 @@ git push origin v0.1.0
 
 The tag must be an annotated, signed tag. A signed commit under an unsigned tag isn't enough, since the tag can be moved.
 
-Projects with `source: uscan` instead download the upstream release tarball that `debian/watch` finds, so nothing checks a maintainer's signature for them. No project uses it now, and new projects should use `source: git` with signed tags.
-
 [Dependency projects](dependencies.md) have no maintainers to sign them. Each one pins its source to a reviewed commit (`release.commit`) instead.
 
 ## Continuous builds: signed or merged heads

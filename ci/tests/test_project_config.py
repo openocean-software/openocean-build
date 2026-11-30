@@ -41,6 +41,7 @@ build_depends:
   projects: []
   repositories: []
 upstream:
+  git: https://example.org/upstream.git
   tag_format: "v{version}"
   prerelease_separator: "-"
 release:
@@ -85,7 +86,7 @@ class ProjectFixture(unittest.TestCase):
 class ProjectConfigTest(ProjectFixture):
     def test_project_overrides_merge_into_defaults(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             install_test:
               commands: ["true"]
             """))
@@ -96,7 +97,7 @@ class ProjectConfigTest(ProjectFixture):
 
     def test_lists_are_replaced_not_merged(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             targets:
               arch: [amd64]
             """))
@@ -104,7 +105,7 @@ class ProjectConfigTest(ProjectFixture):
         self.assertEqual(len(config["targets"]["dists"]), 2)
 
     def test_matrix_marks_the_install_test_target(self):
-        config = self.load(self.project("p", "source: uscan\n"))
+        config = self.load(self.project("p", "source: git\n"))
         targets = project_config.matrix(config)
         self.assertEqual(len(targets), 4)
         self.assertEqual([t for t in targets if t["install_test"]],
@@ -114,7 +115,7 @@ class ProjectConfigTest(ProjectFixture):
 
     def test_excluded_targets_are_not_built(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             targets:
               exclude:
                 - { distro: debian, dist: trixie }
@@ -126,17 +127,17 @@ class ProjectConfigTest(ProjectFixture):
     def test_install_test_commands_must_be_strings(self):
         # An unquoted "grep 'a: b'" is a YAML mapping, not a command
         with self.assertRaisesRegex(project_config.ConfigError, "must be a string"):
-            self.load(self.project("p", "source: uscan\ninstall_test:\n  commands:\n    - grep -F 'Usage: x'\n"))
+            self.load(self.project("p", "source: git\ninstall_test:\n  commands:\n    - grep -F 'Usage: x'\n"))
 
     def test_arch_all_must_be_a_built_arch(self):
-        self.load(self.project("p", "source: uscan\ntargets:\n  arch_all: amd64\n"))
+        self.load(self.project("p", "source: git\ntargets:\n  arch_all: amd64\n"))
         with self.assertRaisesRegex(project_config.ConfigError, "targets.arch_all armhf isn't one of targets.arch"):
-            self.load(self.project("p", "source: uscan\ntargets:\n  arch_all: armhf\n"))
+            self.load(self.project("p", "source: git\ntargets:\n  arch_all: armhf\n"))
 
     def test_install_test_target_must_be_built(self):
         with self.assertRaisesRegex(project_config.ConfigError, "install_test.target"):
             self.load(self.project("p", """
-                source: uscan
+                source: git
                 targets:
                   dists:
                     - { distro: debian, dist: trixie }
@@ -145,7 +146,7 @@ class ProjectConfigTest(ProjectFixture):
     def test_excluding_the_install_test_target_is_rejected(self):
         with self.assertRaisesRegex(project_config.ConfigError, "install_test.target"):
             self.load(self.project("p", """
-                source: uscan
+                source: git
                 targets:
                   exclude:
                     - { distro: ubuntu, dist: resolute }
@@ -157,11 +158,11 @@ class ProjectConfigTest(ProjectFixture):
 
     def test_missing_changelog_is_rejected(self):
         with self.assertRaisesRegex(project_config.ConfigError, "missing debian/changelog"):
-            self.load(self.project("p", "source: uscan\n", changelog=False))
+            self.load(self.project("p", "source: git\n", changelog=False))
 
     def test_install_script_installs_tools_after_the_packages_and_runs_commands(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             install_test:
               packages: [cmake, g++]
               commands:
@@ -174,25 +175,25 @@ class ProjectConfigTest(ProjectFixture):
         ])
 
     def test_get_reads_nested_settings(self):
-        config = self.load(self.project("p", "source: uscan\n"))
+        config = self.load(self.project("p", "source: git\n"))
         self.assertEqual(project_config.get(config, "channels.release.environment"), "release")
         with self.assertRaisesRegex(project_config.ConfigError, "no setting"):
             project_config.get(config, "channels.continuous.prefix")
 
     def test_release_tag_maps_debian_versions_to_upstream_tags(self):
-        config = self.load(self.project("p", "source: uscan\n"))
+        config = self.load(self.project("p", "source: git\n"))
         for version, tag in [("1.2.0", "v1.2.0"), ("24.8.1+dfsg", "v24.8.1"), ("1.2.0+ds1", "v1.2.0"),
                              ("0.1.0~beta.1", "v0.1.0-beta.1"), ("2.0.0~rc.2+dfsg", "v2.0.0-rc.2")]:
             with self.subTest(version=version):
                 self.assertEqual(project_config.release_tag(config, version), tag)
 
     def test_tag_format_is_per_project(self):
-        config = self.load(self.project("p", 'source: uscan\nupstream:\n  tag_format: "release-{version}"\n'))
+        config = self.load(self.project("p", 'source: git\nupstream:\n  tag_format: "release-{version}"\n'))
         self.assertEqual(project_config.release_tag(config, "3.1"), "release-3.1")
 
     def test_prerelease_separator_is_per_project(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             upstream:
               tag_format: "{version}"
               prerelease_separator: _
@@ -204,7 +205,7 @@ class ProjectConfigTest(ProjectFixture):
 
     def test_channel_is_beta_only_for_matching_tags(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             release:
               beta_tags: '^v[0-9.]+-(beta|rc)\\.[0-9]+$'
             """))
@@ -213,13 +214,13 @@ class ProjectConfigTest(ProjectFixture):
         self.assertEqual(project_config.channel(config, "0.1.0"), "release")
 
     def test_prerelease_without_beta_tags_is_refused(self):
-        config = self.load(self.project("p", "source: uscan\n"))
+        config = self.load(self.project("p", "source: git\n"))
         with self.assertRaisesRegex(project_config.ConfigError, "prerelease"):
             project_config.channel(config, "0.1.0~beta.1")
 
     def test_prerelease_not_matching_beta_tags_is_refused(self):
         config = self.load(self.project("p", """
-            source: uscan
+            source: git
             release:
               beta_tags: '-rc\\.[0-9]+$'
             """))
@@ -230,10 +231,10 @@ class ProjectConfigTest(ProjectFixture):
         (self.root / "defaults.yaml").write_text(DEFAULTS.replace(
             "  beta: { prefix: beta/, environment: release, key: keys/release.asc, build_against: [release, beta] }\n", ""))
         with self.assertRaisesRegex(project_config.ConfigError, "beta channel"):
-            self.load(self.project("p", "source: uscan\nrelease:\n  beta_tags: beta\n"))
+            self.load(self.project("p", "source: git\nrelease:\n  beta_tags: beta\n"))
 
     def test_tag_version_reverses_release_tag(self):
-        config = self.load(self.project("p", "source: uscan\n"))
+        config = self.load(self.project("p", "source: git\n"))
         for tag, version in [("v1.2.0", "1.2.0"), ("v0.0.1-beta.1", "0.0.1~beta.1"), ("other-1.0", None)]:
             with self.subTest(tag=tag):
                 self.assertEqual(project_config.tag_version(config, tag), version)
@@ -242,52 +243,52 @@ class ProjectConfigTest(ProjectFixture):
         with self.assertRaisesRegex(project_config.ConfigError, "release.enabled false needs continuous.enabled"):
             self.load(self.project("p", "source: git\nupstream:\n  git: https://example.org/p.git\nrelease:\n  enabled: false\n"))
 
-    def test_continuous_builds_need_git_source(self):
-        with self.assertRaisesRegex(project_config.ConfigError, "continuous builds need source git"):
-            self.load(self.project("p", "source: uscan\ncontinuous:\n  enabled: true\n"))
+    def test_git_source_needs_upstream_git(self):
+        with self.assertRaisesRegex(project_config.ConfigError, "source git needs upstream.git"):
+            self.load(self.project("p", "source: git\nupstream:\n  git: null\n"))
 
     def test_build_depends_must_name_projects_and_repositories(self):
-        self.project("dep", "source: uscan\n")
+        self.project("dep", "source: git\n")
         for yaml_text, error in [
             ("build_depends:\n  projects: [nope]\n", "nope, which isn't a project"),
             ("build_depends:\n  projects: [p]\n", "names the project itself"),
             ("build_depends:\n  repositories: [nope]\n", "nope, which isn't in repositories"),
         ]:
             with self.subTest(yaml=yaml_text), self.assertRaisesRegex(project_config.ConfigError, error):
-                self.load(self.project("p", "source: uscan\n" + yaml_text))
-        self.load(self.project("p", "source: uscan\nbuild_depends:\n  projects: [dep]\n  repositories: [ext]\n"))
+                self.load(self.project("p", "source: git\n" + yaml_text))
+        self.load(self.project("p", "source: git\nbuild_depends:\n  projects: [dep]\n  repositories: [ext]\n"))
 
     def test_a_dependency_must_build_every_target_its_dependent_does(self):
-        self.project("dep", "source: uscan\ntargets:\n  exclude:\n    - { distro: debian, dist: trixie, arch: arm64 }\n")
+        self.project("dep", "source: git\ntargets:\n  exclude:\n    - { distro: debian, dist: trixie, arch: arm64 }\n")
         with self.assertRaisesRegex(project_config.ConfigError, "builds debian/trixie/arm64, which dep doesn't"):
-            self.load(self.project("p", "source: uscan\nbuild_depends:\n  projects: [dep]\n"))
+            self.load(self.project("p", "source: git\nbuild_depends:\n  projects: [dep]\n"))
         # Building fewer targets than the dependency is fine
-        self.load(self.project("p", "source: uscan\nbuild_depends:\n  projects: [dep]\n"
+        self.load(self.project("p", "source: git\nbuild_depends:\n  projects: [dep]\n"
                                     "targets:\n  exclude:\n    - { distro: debian, dist: trixie }\n"))
 
     def test_build_order_puts_dependencies_first_even_through_other_projects(self):
-        self.project("a", "source: uscan\nbuild_depends:\n  projects: [b]\n")
-        self.project("b", "source: uscan\nbuild_depends:\n  projects: [c]\n")
-        self.project("c", "source: uscan\n")
-        self.project("d", "source: uscan\n")
+        self.project("a", "source: git\nbuild_depends:\n  projects: [b]\n")
+        self.project("b", "source: git\nbuild_depends:\n  projects: [c]\n")
+        self.project("c", "source: git\n")
+        self.project("d", "source: git\n")
         self.assertEqual(project_config.build_order(["a", "d", "c"], root=self.root), ["c", "a", "d"])
         self.assertEqual(project_config.release_conflicts(["a", "c", "d"], root=self.root), [("c", "a")])
         self.assertEqual(project_config.release_conflicts(["b", "d"], root=self.root), [])
 
     def test_build_order_reports_a_cycle(self):
-        self.project("a", "source: uscan\nbuild_depends:\n  projects: [b]\n")
-        self.project("b", "source: uscan\nbuild_depends:\n  projects: [a]\n")
+        self.project("a", "source: git\nbuild_depends:\n  projects: [b]\n")
+        self.project("b", "source: git\nbuild_depends:\n  projects: [a]\n")
         with self.assertRaisesRegex(project_config.ConfigError, "cycle: a -> b -> a"):
             project_config.build_order(["a"], root=self.root)
 
     def test_no_build_depends_needs_no_sources(self):
-        config = self.load(self.project("p", "source: uscan\n"))
+        config = self.load(self.project("p", "source: git\n"))
         self.assertEqual(project_config.build_sources("p", config, "beta", "ubuntu", "resolute",
                                                       probe=lambda url, dist: True), [])
 
     def test_sources_are_the_published_build_against_channels_and_named_repositories(self):
-        self.project("dep", "source: uscan\n")
-        config = self.load(self.project("p", "source: uscan\nbuild_depends:\n  projects: [dep]\n  repositories: [ext]\n"))
+        self.project("dep", "source: git\n")
+        config = self.load(self.project("p", "source: git\nbuild_depends:\n  projects: [dep]\n  repositories: [ext]\n"))
         # The beta channel hasn't reached this release yet, so only release is used
         sources = project_config.build_sources("p", config, "beta", "ubuntu", "resolute",
                                                probe=lambda url, dist: "/beta/" not in url)
@@ -298,8 +299,8 @@ class ProjectConfigTest(ProjectFixture):
         self.assertEqual(sources[1]["pin"], {"packages": ["libext", "libext-dev"], "version": "1.2.3"})
 
     def test_sources_are_written_for_apt_and_for_sbuild(self):
-        self.project("dep", "source: uscan\n")
-        config = self.load(self.project("p", "source: uscan\nbuild_depends:\n  projects: [dep]\n  repositories: [ext]\n"))
+        self.project("dep", "source: git\n")
+        config = self.load(self.project("p", "source: git\nbuild_depends:\n  projects: [dep]\n  repositories: [ext]\n"))
         sources = project_config.build_sources("p", config, "release", "debian", "trixie", probe=lambda url, dist: True)
         out = self.root / "out"
         project_config.write_sources(sources, out, "/sources", root=self.root)
@@ -388,7 +389,7 @@ class DependencyProjectTest(ProjectFixture):
             {extra}""", directory="dependencies")
 
     def test_projects_are_listed_from_both_directories(self):
-        self.project("member", "source: uscan\n")
+        self.project("member", "source: git\n")
         self.dependency()
         self.assertEqual(project_config.list_projects(self.root), ["dep", "member"])
         self.assertEqual(str(project_config.project_dir("dep", self.root)), "dependencies/dep")
@@ -396,7 +397,7 @@ class DependencyProjectTest(ProjectFixture):
         self.load("dep")
 
     def test_a_name_in_both_directories_is_refused(self):
-        self.project("dep", "source: uscan\n")
+        self.project("dep", "source: git\n")
         self.dependency()
         with self.assertRaisesRegex(project_config.ConfigError, "dep is in both projects/ and dependencies/"):
             project_config.list_projects(self.root)
@@ -466,7 +467,7 @@ class DependencyProjectTest(ProjectFixture):
 
     def test_a_member_can_build_depend_on_a_dependency(self):
         self.dependency()
-        self.project("member", "source: uscan\nbuild_depends: { projects: [dep] }\n")
+        self.project("member", "source: git\nbuild_depends: { projects: [dep] }\n")
         self.load("member")
         self.assertEqual(project_config.build_order(["member", "dep"], self.root), ["dep", "member"])
 
