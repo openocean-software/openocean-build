@@ -4,7 +4,7 @@
 
 | Project | Upstream | Source | Releases | Continuous |
 |---|---|---|---|---|
-| moos-ivp | [moos-ivp/moos-ivp](https://github.com/moos-ivp/moos-ivp) | uscan | release | no |
+| moos-ivp | [moos-ivp/moos-ivp](https://github.com/moos-ivp/moos-ivp) | git, signed tags | release, beta (`v*-alphaN`, `-betaN`, `-rcN`) | no |
 | openocean-messages | [openocean-software/openocean-messages](https://github.com/openocean-software/openocean-messages) | git, signed tags | release, beta (`v*-alpha.N`, `-beta.N`, `-rc.N`) | on each push |
 | dccl | [GobySoft/dccl](https://github.com/GobySoft/dccl) | git, signed tags | release, beta (`*_alphaN`, `_betaN`, `_rcN`) | on each push |
 | moos-ivp-helm | [GobySoft/moos-ivp](https://github.com/GobySoft/moos-ivp), branch `ivp-without-moos` | git | none: snapshots only | every 6 hours |

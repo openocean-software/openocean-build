@@ -44,7 +44,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT_DIRS = ("projects", "dependencies")
-SOURCES = {"uscan", "git"}
+SOURCES = {"git"}
 
 
 class ConfigError(Exception):
@@ -104,7 +104,7 @@ def validate(project, config, root=ROOT):
             raise ConfigError(f"{project}: upstream.tag_format null (no upstream tags) needs release.commit")
     elif "{version}" not in str(tag_format):
         raise ConfigError(f"{project}: upstream.tag_format must contain {{version}}")
-    if config["source"] == "git" and not config["upstream"].get("git"):
+    if not config["upstream"].get("git"):
         raise ConfigError(f"{project}: source git needs upstream.git")
     if config["release"].get("beta_tags"):
         try:
@@ -116,8 +116,6 @@ def validate(project, config, root=ROOT):
     if not config["release"].get("enabled", True) and not config["continuous"]["enabled"]:
         raise ConfigError(f"{project}: release.enabled false needs continuous.enabled")
     if config["continuous"]["enabled"]:
-        if config["source"] != "git":
-            raise ConfigError(f"{project}: continuous builds need source git")
         if not (root / project_dir(project, root) / "maintainers.yaml").is_file():
             raise ConfigError(f"{project}: continuous builds need {project_dir(project, root)}/maintainers.yaml")
     if config.get("release", {}).get("require_signed_tag") and not (root / project_dir(project, root) / "maintainers.yaml").is_file():
@@ -150,7 +148,7 @@ def validate_pin(project, config, root=ROOT):
         if commit:
             raise ConfigError(f"{project}: release.commit is for projects in dependencies/; a member project signs its tags")
         return
-    if config["source"] != "git" or not commit:
+    if not commit:
         raise ConfigError(f"{project}: a project in dependencies/ needs source git and release.commit")
     if not re.fullmatch(r"[0-9a-f]{40}", str(commit)):
         raise ConfigError(f"{project}: release.commit must be a full 40-character commit hash, not {commit!r}")

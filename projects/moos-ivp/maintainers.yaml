@@ -1,0 +1,5 @@
+# People whose signature makes a release tag of moos-ivp trusted.
+maintainers:
+  - name: Conlan Cesar
+    github: HeroCC
+    ssh: ["ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHEEw2c2h2fMWPaVGbSPj+hGiGw545L4WDl0vFlZSS9HA7JVhKTB+3a981qz46ISk0UF8uEcBoztZt6RqkwMD2U="]

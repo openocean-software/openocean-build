@@ -202,14 +202,14 @@ debian-sbuild-docker-image: $(DEBIAN_SBUILD_DOCKER_DIR)/Dockerfile
 		-t $(DEBIAN_SBUILD_DOCKER_IMAGE) $(DEBIAN_SBUILD_DOCKER_DIR)
 
 # Fetches the upstream source the way the project's project.yaml says, as
-# the .orig tarball expected by dpkg-source (with uscan, applying
-# debian/copyright's Files-Excluded).
+# the .orig tarball expected by dpkg-source (applying debian/copyright's
+# Files-Excluded).
 source: $(ORIG_TARBALL)
 
 $(ORIG_TARBALL):
 	ci/fetch-source --debian-dir $(DEBIAN_DIR) $(if $(SOURCE_REF),--ref $(SOURCE_REF)) $(OOS_PACKAGE) $(BUILD_DIR)
 
-# uscan only produces the orig tarball; unpack it into the source
+# fetch-source only produces the orig tarball; unpack it into the source
 # directory dpkg-source expects. The extracted top-level directory name
 # (from the upstream tag) doesn't necessarily match $(SRC_DIR) exactly
 # (e.g. it lacks the +dfsg suffix), so move it into place explicitly.

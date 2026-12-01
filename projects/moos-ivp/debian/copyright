@@ -1,25 +1,23 @@
-# Note (TES): This file was generated with assistance from Claude Sonnet 5 and licensecheck against the MOOS-IvP 24.8.1 release
+# Note (TES): This file was generated with assistance from Claude Sonnet 5 and licensecheck against the MOOS-IvP 24.8.1 release, and updated for 26.11.0-rc1
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: moos-ivp
 Upstream-Contact: MOOS-IvP developers <licensing@moos-ivp.org>
 Source: https://github.com/moos-ivp/moos-ivp
-# Remove bundled copy of Proj
-Files-Excluded: MOOS_Jul2724/proj-5.2.0/*
- MOOS_Jul0519/proj-5.2.0/*
 # ============================================================
 # NOTE:
 #
 # This needs attention before this could go to the Debian
 # archive:
 #
-# 1. BETA-LICENSED FILES. 24.8.1's PMGen*, PlatModelGenerator,
-#    VelocityFilter and BHV_FixTurn carry an "unreleased BETA code. No
-#    permission is granted or implied to use, copy, modify, and
-#    distribute" header. Upstream relicensed them under (L)GPL-3+ in
+# 1. BETA-LICENSED FILES. ivp/src/lib_gen_poly/* (new in 26.11.0-rc1, and
+#    linked into pHelmIvP and bhv2graphviz) carries an "unreleased BETA code.
+#    No permission is granted or implied to use, copy, modify, and
+#    distribute" header, as do ivp/src/app_zaic_spd/{attic,unused}/*, which
+#    are in the source but not built. Upstream relicensed the files that
+#    carried this header in 24.8.1 (PMGen*, PlatModelGenerator,
+#    VelocityFilter, BHV_FixTurn) under (L)GPL-3+ in
 #    https://github.com/moos-ivp/moos-ivp/commit/90d6607e75f1d66340b8dc304f17013748f7a751
-#    and debian/patches/license-01-upstream-relicensing backports that.
-#    ivp/src/app_zaic_spd/{attic,unused}/* still carry the BETA header;
-#    they are in the source but not built.
+#    but hasn't yet for lib_gen_poly.
 #
 # 2. FLTKCheckList.{cpp,h} and MOOSFLTKUI.h in the same libFLTKVW
 #    directory carry NO copyright or license notice at all. These appear to
@@ -58,19 +56,23 @@ License: GPL-3+
 # ------------------------------------------------------------
 Files: MOOS_Jul2724/MOOSCore/* MOOS_Jul2724/MOOSEssentials/*
  MOOS_Jul2724/MOOSToolsUI/* MOOS_Jul2724/MOOSMatlab/*
- MOOS_Jul0519/MOOSCore/* MOOS_Jul0519/MOOSEssentials/*
- MOOS_Jul0519/MOOSToolsUI/* MOOS_Jul0519/MOOSMatlab/*
 Copyright: 2001-2002 Paul Newman, MIT
            2003-2013 Paul Newman, University of Oxford
 License: LGPL-2.1
 
 # MOOSGeodesy.{cpp,h} carries a GPL-2+ header rather than LGPL-2.1 -
 # an outlier within the MOOS core tree
-Files: MOOS_Jul2724/MOOSGeodesy/* MOOS_Jul0519/MOOSGeodesy/*
-Copyright: 2001-2005 Massachusetts Institute of Technology
+Files: MOOS_Jul2724/MOOSGeodesy/*
+Copyright: 2001-2005, 2026 Massachusetts Institute of Technology
            2001-2005 Oxford University
            2001-2005 Paul Newman
 License: GPL-2+
+
+# CPM.cmake, which would download PROJ; unused, as the packages are built
+# against the distribution's PROJ (debian/rules)
+Files: MOOS_Jul2724/MOOSGeodesy/cmake/CPM.cmake
+Copyright: 2019-2023 Lars Melchior and contributors
+License: Expat
 
 # GetPot command-line/config parser, vendored under MOOS core
 Files: */MOOSCore/Core/libMOOS/Thirdparty/getpot/*

@@ -1,6 +1,6 @@
---- a/MOOS_Jul0519/MOOSCore/Core/libMOOS/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/libMOOS/CMakeLists.txt
-@@ -203,8 +203,8 @@ install(
+--- a/MOOS_Jul2724/MOOSCore/Core/libMOOS/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/libMOOS/CMakeLists.txt
+@@ -204,8 +204,8 @@ install(FILES "${CMAKE_CURRENT_BINARY_DI
  # install libraries
  install(TARGETS MOOS
    EXPORT MOOS
@@ -11,8 +11,8 @@
  )
  
  add_subdirectory(testing)
---- a/MOOS_Jul0519/MOOSCore/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/CMakeLists.txt
 @@ -180,6 +180,8 @@ if(UNIX OR "${CMAKE_SYSTEM_PROCESSOR}" S
      set(CMAKE_POSITION_INDEPENDENT_CODE ON)
  endif()

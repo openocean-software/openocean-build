@@ -1,6 +1,6 @@
---- a/MOOS_Jul0519/MOOSToolsUI/Tools/Graphical/uIndexedPlayBack/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSToolsUI/Tools/Graphical/uIndexedPlayBack/CMakeLists.txt
-@@ -39,6 +39,7 @@ IF(FLTK_FOUND)
+--- a/MOOS_Jul2724/MOOSToolsUI/Tools/Graphical/uIndexedPlayBack/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSToolsUI/Tools/Graphical/uIndexedPlayBack/CMakeLists.txt
+@@ -42,6 +42,7 @@ IF(FLTK_FOUND)
     
      TARGET_LINK_LIBRARIES(${EXEC} ${MOOS_LIBRARIES} ${MOOS_DEPEND_LIBRARIES} ${fltkvw_LIBRARIES} ${alogTools_LIBRARIES} ${alogTools_DEPEND_LIBRARIES} ${fltkvw_DEPEND_LIBRARIES}  )
  
@@ -8,9 +8,9 @@
   
  ELSE(FLTK_FOUND)
     MESSAGE("${EXEC} won't be built as FLTK was not found.")
---- a/MOOS_Jul0519/MOOSToolsUI/Tools/Graphical/uMS/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSToolsUI/Tools/Graphical/uMS/CMakeLists.txt
-@@ -29,6 +29,8 @@ IF(FLTK_FOUND)
+--- a/MOOS_Jul2724/MOOSToolsUI/Tools/Graphical/uMS/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSToolsUI/Tools/Graphical/uMS/CMakeLists.txt
+@@ -35,6 +35,8 @@ IF(FLTK_FOUND)
     # Link the executable
     TARGET_LINK_LIBRARIES( uMS ${MOOS_LIBRARIES} ${MOOS_DEPEND_LIBRARIES} ${fltkvw_LIBRARIES} ${fltkvw_DEPEND_LIBRARIES}  )
  
@@ -19,10 +19,10 @@
  ELSE(FLTK_FOUND)
      
     MESSAGE("uMS won't be built as FLTK was not found.")
---- a/MOOS_Jul0519/MOOSToolsUI/Tools/Graphical/uPlayBack/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSToolsUI/Tools/Graphical/uPlayBack/CMakeLists.txt
-@@ -37,7 +37,7 @@ IF(FLTK_FOUND)
-     ADD_EXECUTABLE( ${EXEC} WIN32 ${UPLAYBACK_SRCS})   
+--- a/MOOS_Jul2724/MOOSToolsUI/Tools/Graphical/uPlayBack/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSToolsUI/Tools/Graphical/uPlayBack/CMakeLists.txt
+@@ -40,7 +40,7 @@ IF(FLTK_FOUND)
+     endif()
     
      TARGET_LINK_LIBRARIES(${EXEC} ${MOOS_LIBRARIES} ${MOOS_DEPEND_LIBRARIES} ${fltkvw_LIBRARIES} ${fltkvw_DEPEND_LIBRARIES}  )
 -

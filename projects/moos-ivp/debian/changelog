@@ -1,3 +1,25 @@
+moos-ivp (26.11.0~rc1-1) trixie; urgency=medium
+
+  * New upstream release candidate, for the beta channel.
+  * Build from upstream's signed release tag rather than its tarball.
+    Upstream no longer bundles PROJ, so nothing is repacked and the version
+    loses its +dfsg.
+  * Build MOOSGeodesy with PROJ (MOOSGEODESY_USE_PROJ), as upstream does by
+    default, against the distribution's libproj: a patch ports
+    MOOSGeodesyProj.cpp from proj_api.h, which PROJ 8 removed, to proj.h.
+    UTM positions differ from the 24.8.1 packages, which used MOOSGeodesy's
+    own implementation, by up to about a centimetre.
+  * Drop the security and licence patches now upstream. pMarineViewer's
+    MAX_NODE_COUNT (CVE-2026-85449) stays a patch.
+  * libMOOSGeodesy moves to the multiarch library directory, and
+    libmoos-ivp-dev gains upstream's CMake packages for MOOSGeodesy and IvP.
+  * New: pAutoPoke, pSpoofNode and uMayFinish in moos-ivp-apps; nspatch and
+    pluck (as ivp_pluck) in moos-ivp-tools.
+  * Build IvP without a RUNPATH: its binaries are installed as built, and
+    carried the build directory.
+
+ -- Toby Schneider <toby@gobysoft.org>  Mon, 30 Nov 2026 22:22:17 +0000
+
 moos-ivp (24.8.1+dfsg-4) trixie; urgency=high
 
   * Security fixes from upstream's main branch, as patches:

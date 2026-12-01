@@ -1,7 +1,5 @@
-Index: moos-ivp-24.8.1+dfsg/MOOS_Jul0519/MOOSToolsUI/CMakeLists.txt
-===================================================================
---- moos-ivp-24.8.1+dfsg.orig/MOOS_Jul0519/MOOSToolsUI/CMakeLists.txt
-+++ moos-ivp-24.8.1+dfsg/MOOS_Jul0519/MOOSToolsUI/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSToolsUI/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSToolsUI/CMakeLists.txt
 @@ -38,9 +38,6 @@ include(EnableAllWarnings)
  # Bring in helper functions for dealing with CACHE INTERNAL variables
  include(CacheInternalHelpers)

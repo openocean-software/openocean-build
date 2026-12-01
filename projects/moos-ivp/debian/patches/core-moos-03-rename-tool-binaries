@@ -1,5 +1,5 @@
---- a/MOOS_Jul0519/MOOSCore/Core/tools/atm/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/tools/atm/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/Core/tools/atm/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/tools/atm/CMakeLists.txt
 @@ -1,9 +1,9 @@
  #this builds an application which can be used
  #to audit MOOS comms
@@ -13,8 +13,8 @@
 +install(TARGETS moos_atm
    RUNTIME DESTINATION bin
  )
---- a/MOOS_Jul0519/MOOSCore/Core/tools/gtm/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/tools/gtm/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/Core/tools/gtm/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/tools/gtm/CMakeLists.txt
 @@ -1,9 +1,9 @@
  #this builds an application which can be used
  #to graph MOOS connectivity
@@ -28,8 +28,8 @@
 +install(TARGETS moos_gtm
    RUNTIME DESTINATION bin
  )
---- a/MOOS_Jul0519/MOOSCore/Core/tools/ktm/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/tools/ktm/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/Core/tools/ktm/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/tools/ktm/CMakeLists.txt
 @@ -1,9 +1,9 @@
  #this builds an application which can be used
  #to probe and play with MOOS comms
@@ -43,8 +43,8 @@
 +install(TARGETS moos_ktm
    RUNTIME DESTINATION bin
  )
---- a/MOOS_Jul0519/MOOSCore/Core/tools/mqos/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/tools/mqos/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/Core/tools/mqos/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/tools/mqos/CMakeLists.txt
 @@ -1,9 +1,9 @@
  #this builds an application which can be used
  #to monitor the QoS in moos
@@ -58,8 +58,8 @@
 +install(TARGETS moos_mqos
    RUNTIME DESTINATION bin
  )
---- a/MOOS_Jul0519/MOOSCore/Core/tools/mtm/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/tools/mtm/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/Core/tools/mtm/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/tools/mtm/CMakeLists.txt
 @@ -1,9 +1,9 @@
  #this builds an application which can be used
  #to monitor the moos
@@ -73,8 +73,8 @@
 +install(TARGETS moos_mtm
    RUNTIME DESTINATION bin
  )
---- a/MOOS_Jul0519/MOOSCore/Core/tools/umm/CMakeLists.txt
-+++ b/MOOS_Jul0519/MOOSCore/Core/tools/umm/CMakeLists.txt
+--- a/MOOS_Jul2724/MOOSCore/Core/tools/umm/CMakeLists.txt
++++ b/MOOS_Jul2724/MOOSCore/Core/tools/umm/CMakeLists.txt
 @@ -1,9 +1,9 @@
  #this builds an application which can be used
  #to probe and play with MOOS comms
