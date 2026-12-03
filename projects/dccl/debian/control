@@ -23,11 +23,13 @@ Homepage: https://libdccl.org
 Vcs-Git: https://github.com/GobySoft/dccl.git
 Vcs-Browser: https://github.com/GobySoft/dccl
 
-Package: libdccl5
+# Named after the SONAME (lib*.so.MAJOR.MINOR); rename it and its .install file for each new minor release
+Package: libdccl5.2
 Architecture: any
 Multi-Arch: same
 Depends: ${shlibs:Depends}, ${misc:Depends}
-Conflicts: libdccl4
+# Continuous builds of 5.1.1+git13 shipped libdccl.so.5.2 as libdccl5
+Replaces: libdccl5 (<< 5.2.0~)
 Description: Dynamic Compact Control Language (library)
  The Dynamic Compact Control Language (DCCL) is a marshalling and protocol
  language for very low throughput links (e.g. acoustic, satellite, low
@@ -37,7 +39,7 @@ Package: libdccl5-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: libdccl5 (= ${binary:Version}),
+Depends: libdccl5.2 (= ${binary:Version}),
          libboost-dev,
          libcrypto++-dev,
          libprotobuf-dev,
@@ -84,7 +86,7 @@ Description: Dynamic Compact Control Language (command line tools)
 Package: python3-dccl5
 Section: python
 Architecture: any
-Depends: libdccl5 (= ${binary:Version}),
+Depends: libdccl5.2 (= ${binary:Version}),
          python3-protobuf,
          ${python3:Depends},
          ${shlibs:Depends},

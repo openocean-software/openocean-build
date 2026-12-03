@@ -38,7 +38,7 @@ endif
 # library replaces rather than joins the build architecture's, which is what a cross build wants.
 ifneq ($(filter $(DEB_TARGET_ARCH),amd64 arm64),)
 CMAKE_EXTRA_FLAGS += -Dbuild_zenoh=ON
-ZENOH_PKGS = -plibgoby3-zenoh -pgoby3-zenoh
+ZENOH_PKGS = -plibgoby-zenoh3.8 -pgoby3-zenoh
 endif
 
 CMAKE_EXTRA_FLAGS += $(PYTHON_CMAKE_FLAGS)

@@ -12,7 +12,7 @@ IVP_HELM_PREFIX = /usr/lib/$(DEB_HOST_MULTIARCH)/ivp-helm
 override_dh_auto_configure:
 	dh_auto_configure -- -DCMAKE_PREFIX_PATH=$(IVP_HELM_PREFIX) -DCMAKE_SKIP_INSTALL_RPATH=ON
 
-# The libraries are private to IvPico's programs and have no SONAME version
+# The libraries are private to IvPico's programs: no headers or CMake package are installed
 override_dh_makeshlibs:
 	dh_makeshlibs --no-scripts -X libivpico_
 

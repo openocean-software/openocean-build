@@ -51,4 +51,4 @@ install_test:
         '  std::cout << "goby " << GOBY_VERSION_MAJOR << "." << GOBY_VERSION_MINOR << "." << GOBY_VERSION_PATCH << std::endl; }' > /tmp/consumer/version.cpp
     - cmake -S /tmp/consumer -B /tmp/consumer/build
     - cmake --build /tmp/consumer/build
-    - /tmp/consumer/build/version | grep -Fx 'goby 3.7.0'
+    - /tmp/consumer/build/version | grep -Ex 'goby 3\.[0-9]+\.[0-9]+'

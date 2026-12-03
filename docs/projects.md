@@ -20,6 +20,8 @@ Each project is a directory in `projects/`, named after its Debian source packag
 - `debian/`: the Debian packaging. Its `changelog` version is what gets released, with `trixie` as the distribution.
 - `maintainers.yaml` and `keys/`: the people whose signatures are trusted for this project (see [Signing and trust](trust.md)).
 
+The same `debian/` builds the changelog's release and the continuous snapshots. A shared library's package is named after its SONAME ([Debian Policy 8.1](https://www.debian.org/doc/debian-policy/ch-sharedlibs.html#run-time-shared-libraries)), e.g. `libgoby3.8` for `libgoby.so.3.8`, so the old and new libraries install side by side. When the default branch moves to a new SONAME, rename the package and its `.install` file then, ahead of the release: the snapshots need the new name, and the next release will too.
+
 A project whose packages build-depend on another project's, or on an external repository's, lists them under `build_depends` (see [Build dependencies](build-dependencies.md)). Software a member project needs that isn't packaged elsewhere is a [dependency project](dependencies.md), in `dependencies/`.
 
 `moos-ivp-helm` is the IvP helm libraries built without MOOS (`IVP_BUILD_HELM_LIBS_ONLY`, from MOOS-IvP master with [moos-ivp/moos-ivp#147](https://github.com/moos-ivp/moos-ivp/pull/147)), installed under `/usr/lib/<multiarch>/ivp-helm` so they coexist with the `libmoos-ivp` packages; `find_package(IVP CONFIG)` finds them with that prefix in `CMAKE_PREFIX_PATH`. The branch has no tags of its own, so the project is snapshots only.
