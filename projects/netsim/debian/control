@@ -23,7 +23,8 @@ Homepage: https://github.com/GobySoft/netsim
 Vcs-Git: https://github.com/openocean-software/openocean-build.git [projects/netsim]
 Vcs-Browser: https://github.com/openocean-software/openocean-build/tree/main/projects/netsim
 
-Package: libnetsim
+# Named after the SONAME (lib*.so.MAJOR.MINOR); rename it and its .install file for each new minor release
+Package: libnetsim1.4
 Section: libs
 Architecture: any
 Multi-Arch: same
@@ -40,7 +41,7 @@ Package: libnetsim-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: libnetsim (= ${binary:Version}),
+Depends: libnetsim1.4 (= ${binary:Version}),
          libgoby3-dev,
          libgoby3-moos-dev,
          libgoby3-gui-dev,
@@ -60,7 +61,7 @@ Description: underwater acoustic network simulator (development files)
 
 Package: netsim-apps
 Architecture: any
-Depends: libnetsim (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Depends: libnetsim1.4 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Description: underwater acoustic network simulator (applications)
  NETSIM simulates underwater acoustic networks: it carries the audio of
  simulated acoustic modems through an acoustic propagation model, such as
