@@ -4,6 +4,7 @@ Needs aptly, gpg and dpkg-deb. Run from the repository root:
   python3 -m unittest discover -s ci/tests
 """
 
+import json
 import os
 import re
 import subprocess
@@ -113,6 +114,28 @@ class PublishAptTest(unittest.TestCase):
         for i, version in enumerate(["1.0-1", "1.0-2", "1.0-3"]):
             self.assertPublished(self.publish(self.artifacts(f"v{i}", {"amd64": [("one", version)]})))
         self.assertEqual(len(self.published()), 3)
+
+    def test_new_debug_symbols_are_skipped(self):
+        self.assertPublished(self.publish(self.artifacts("one", {"amd64": [("one", "1.0-1"), ("one-dbgsym", "1.0-1")]})))
+        self.assertEqual(self.published(), {("one", "1.0-1")})
+        self.assertEqual(self.pool_files(), ["one_1.0-1_amd64.deb"])
+
+    def test_published_debug_symbols_are_dropped(self):
+        # Published before publish-apt skipped them, so put them there with aptly directly
+        seed = self.artifacts("seed", {"amd64": [("one", "1.0-1"), ("one-dbgsym", "1.0-1")]})
+        config = self.tmp / "aptly.conf"
+        config.write_text(json.dumps({"rootDir": str(self.tmp / "aptly"), "FileSystemPublishEndpoints": {
+            "t": {"rootDir": str(self.target), "linkMethod": "copy"}}}))
+        aptly = ["aptly", f"-config={config}"]
+        for args in (["repo", "create", "-distribution=trixie", "-component=main", "seed"],
+                     ["repo", "add", "seed", *map(str, seed.rglob("*.deb"))],
+                     ["publish", "repo", "-batch", f"-gpg-key={self.key}", "seed", "filesystem:t:release/debian-trixie"]):
+            subprocess.run([*aptly, *args], env=self.env, check=True, capture_output=True)
+        self.assertEqual(self.published(), {("one", "1.0-1"), ("one-dbgsym", "1.0-1")})
+
+        self.assertPublished(self.publish(self.artifacts("two", {"amd64": [("two", "2.0-1")]})))
+        self.assertEqual(self.published(), {("one", "1.0-1"), ("two", "2.0-1")})
+        self.assertEqual(self.pool_files(), ["one_1.0-1_amd64.deb", "two_2.0-1_amd64.deb"])
 
     def test_indexes_are_published_by_hash(self):
         self.assertPublished(self.publish(self.artifacts("one", {"amd64": [("one", "1.0-1")]})))
