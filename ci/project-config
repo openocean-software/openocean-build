@@ -30,7 +30,7 @@ Usage:
   project-config release-plan <project>...  JSON list of the release builds for these projects:
                                             each in its changelog version's channel, then a rebuild
                                             of each released project that build-depends on one
-                                            released to the release channel
+                                            released to the release channel with a new SONAME
   project-config check-published <channel> <builds>
                                             fails unless each of the JSON list of {project, version}
                                             is published in the channel
@@ -39,6 +39,7 @@ Usage:
                                             since both can't be released by one pull request
 """
 
+import functools
 import json
 import re
 import shlex
@@ -316,28 +317,44 @@ def source_of(fields):
     return (match[1], match[2]) if match else (source, fields["Version"])
 
 
-def published_versions(config, project, channel_name):
-    """The versions of project's source package in the channel's install-test target index."""
+@functools.cache
+def _read_index(url):
     try:
-        with urllib.request.urlopen(index_url(config, channel_name), timeout=30) as response:
+        with urllib.request.urlopen(url, timeout=30) as response:
             index = response.read().decode()
     except urllib.error.HTTPError as e:
         # S3 behind CloudFront answers 403 for a key that doesn't exist yet
         if e.code in (403, 404):
-            return set()
+            return ()
         raise
     except urllib.error.URLError as e:
         if isinstance(e.reason, FileNotFoundError):
-            return set()
+            return ()
         raise
-    versions = set()
-    for stanza in re.split(r"\n\s*\n", index):
-        fields = dict(re.findall(r"^(\S+): (.*)$", stanza, re.M))
-        if "Package" in fields:
-            source, version = source_of(fields)
-            if source == project:
-                versions.add(version)
-    return versions
+    stanzas = (dict(re.findall(r"^(\S+): (.*)$", s, re.M)) for s in re.split(r"\n\s*\n", index))
+    return tuple(s for s in stanzas if "Package" in s)
+
+
+def channel_index(config, channel_name):
+    """The stanzas of the channel's install-test target index."""
+    return _read_index(index_url(config, channel_name))
+
+
+def published_versions(config, project, channel_name, index=channel_index):
+    """The versions of project's source package in the channel."""
+    return {source_of(s)[1] for s in index(config, channel_name) if source_of(s)[0] == project}
+
+
+def published_packages(config, project, channel_name, index=channel_index):
+    """The names of the binary packages project's source package has had in the channel."""
+    return {s["Package"] for s in index(config, channel_name) if source_of(s)[0] == project}
+
+
+def soname_packages(project, root=ROOT):
+    """The runtime library packages in debian/control, which are named after their SONAME."""
+    control = (root / project_dir(project, root) / "debian" / "control").read_text()
+    return {p for p in re.findall(r"^Package:\s*(\S+)", control, re.M)
+            if p.startswith("lib") and not re.search(r"-(dev|dbg|doc|common|data|bin|tools)$", p)}
 
 
 def rebuild_version(version, published):
@@ -356,15 +373,17 @@ def rebuild_changelog(after):
     return "Rebuild against " + ", ".join(f"{a['project']} {a['version']}" for a in after) + "."
 
 
-def release_plan(projects, root=ROOT, versions=published_versions):
+def release_plan(projects, root=ROOT, index=channel_index):
     """The release builds for projects, each after those it build-depends on.
 
-    A project released to the release channel is followed by a rebuild of each released
-    project that build-depends on it, so they use its new libraries. Rebuilds take the
-    dependent's published changelog version with +b<N> (rebuild_version). A beta release
-    rebuilds nothing: its dependents' release versions stay built against the release channel.
+    A project released to the release channel with a new SONAME (a library package from
+    soname_packages that the channel hasn't had) is followed by a rebuild of each released
+    project that build-depends on it, directly or through others, so they use the new library.
+    Rebuilds take the dependent's published changelog version with +b<N> (rebuild_version).
+    A beta release rebuilds nothing: its dependents' release versions stay built against the
+    release channel.
     """
-    plan, built = [], {}
+    plan, built, new_sonames = [], {}, []
     for project in build_order(projects, root):
         config = load(project, root)
         if not config["release"]["enabled"]:
@@ -375,14 +394,20 @@ def release_plan(projects, root=ROOT, versions=published_versions):
         name = channel(config, version)
         print(f"{project} {release_tag(config, version)} {commit} -> {name}", file=sys.stderr)
         plan.append({"project": project, "channel": name, "version": "", "after": [], "changelog": ""})
-        if name == "release":
-            built[project] = debian_version(project, root)
-    for dependent in dependents(list(built), root):
+        if name != "release":
+            continue
+        built[project] = debian_version(project, root)
+        new = sorted(soname_packages(project, root) - published_packages(config, project, "release", index))
+        if new:
+            print(f"{project}: {', '.join(new)} is new to the release channel, so its dependents are rebuilt",
+                  file=sys.stderr)
+            new_sonames.append(project)
+    for dependent in dependents(new_sonames, root):
         config = load(dependent, root)
-        if not config["release"]["enabled"]:
+        if dependent in built or not config["release"]["enabled"]:
             continue
         version = debian_version(dependent, root)
-        rebuild = rebuild_version(version, versions(config, dependent, "release"))
+        rebuild = rebuild_version(version, published_versions(config, dependent, "release", index))
         if rebuild == version:
             print(f"{dependent}: {version} isn't in the release channel, so there's nothing to rebuild", file=sys.stderr)
             continue
@@ -393,8 +418,9 @@ def release_plan(projects, root=ROOT, versions=published_versions):
     return plan
 
 
-def check_published(channel_name, builds, root=ROOT, versions=published_versions):
-    missing = [b for b in builds if b["version"] not in versions(load(b["project"], root), b["project"], channel_name)]
+def check_published(channel_name, builds, root=ROOT, index=channel_index):
+    missing = [b for b in builds
+               if b["version"] not in published_versions(load(b["project"], root), b["project"], channel_name, index)]
     if missing:
         raise ConfigError(", ".join(f"{b['project']} {b['version']}" for b in missing)
                           + f" isn't published in {channel_name}: not building against older packages")

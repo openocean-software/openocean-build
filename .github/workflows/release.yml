@@ -5,9 +5,10 @@
 # build-debian.yml; publishing waits for approval in the channel's GitHub
 # Environment.
 #
-# A project released to the release channel is followed by a rebuild of each
-# released project that build-depends on it, so they use its new libraries:
-# the dependent's changelog version as <version>+b<N>, from the same tag.
+# A project released to the release channel with a new SONAME (a library
+# package the channel hasn't had) is followed by a rebuild of each released
+# project that build-depends on it, so they use the new library: the
+# dependent's changelog version as <version>+b<N>, from the same tag.
 name: Release
 # Started by hand, the run is named after the project; a push keeps the default (the commit title)
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release {0}', inputs.project) || '' }}

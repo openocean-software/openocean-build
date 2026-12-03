@@ -51,7 +51,7 @@ The check fetches the same source the release would. So the upstream tag for a n
 
 - A project with `release.enabled: false` is skipped. Its log says so.
 - Projects are released one at a time, each after the projects it build-depends on.
-- A release to the release channel is followed by [rebuilds](build-dependencies.md#order-and-pull-requests) of the released projects that build-depend on it.
+- A release to the release channel with a new SONAME is followed by [rebuilds](build-dependencies.md#order-and-pull-requests) of the released projects that build-depend on it.
 - Each release builds every target, install-tests, then waits in the channel's GitHub Environment. The waiting job is named after the project, version and channel. An approver accepts or rejects it there.
 - *Run workflow* in the Actions tab rebuilds and republishes one project's current changelog version, e.g. after a failed run.
 
