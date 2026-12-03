@@ -59,9 +59,11 @@ execute_after_dh_auto_install:
 		if chrpath -l "$$f" >/dev/null 2>&1; then chrpath -d "$$f"; fi; \
 	done
 
-# goby3-test's goby_test_* glob also matches goby_test_tool, which belongs in goby3-apps
+# goby3-test's goby_test_* glob also matches goby_test_tool, which belongs in goby3-apps.
+# goby_benchmark_* is newer than the 3.7.0 release, and dh_install fails on an .install glob that matches nothing.
 override_dh_install:
 	dh_install
+	if [ -n "$$(ls debian/tmp/usr/bin/goby_benchmark_* 2>/dev/null)" ]; then dh_install -pgoby3-test 'usr/bin/goby_benchmark_*' usr/bin; fi
 	rm -f debian/goby3-test/usr/bin/goby_test_tool
 
 override_dh_auto_test:
