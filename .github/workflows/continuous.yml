@@ -14,6 +14,9 @@
 #     head is looked up and verified here, so a misused token can only cause
 #     a check.
 #
+# A project that build-depends on one built here is rebuilt after it, so it
+# uses the new libraries, as <version>+b<N> if its head is already published.
+#
 # Publishing runs in the "continuous" GitHub Environment, with no required
 # reviewer, deployments limited to main, and its own secrets: the continuous
 # signing key and AWS credentials that can only write apt/continuous/*.
@@ -75,7 +78,7 @@ jobs:
           echo "builds=$(ci/continuous-heads "${args[@]}")" >> "${GITHUB_OUTPUT}"
 
   build:
-    name: ${{ matrix.project }}
+    name: ${{ matrix.project }}${{ matrix.changelog != '' && ' (rebuild)' || '' }}
     needs: heads
     if: needs.heads.outputs.builds != '[]'
     strategy:
@@ -92,4 +95,6 @@ jobs:
       publish: true
       source_ref: ${{ matrix.sha }}
       version: ${{ matrix.version }}
+      changelog: ${{ matrix.changelog }}
+      after: ${{ toJSON(matrix.after) }}
     secrets: inherit

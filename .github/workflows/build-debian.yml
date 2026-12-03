@@ -46,9 +46,17 @@ on:
         type: string
         default: ""
       version:
-        description: Debian version to build source_ref as, added to a copy of the changelog
+        description: Debian version to build as (of source_ref, or of the release tag for a rebuild), added to a copy of the changelog
         type: string
         default: ""
+      changelog:
+        description: The changelog entry for version
+        type: string
+        default: ""
+      after:
+        description: JSON list of the {project, version} builds this one must build against, which must be published in the channel
+        type: string
+        default: "[]"
 
 permissions:
   contents: read
@@ -85,11 +93,14 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           ALL_TARGETS: ${{ inputs.all_targets }}
           VERSION: ${{ inputs.version }}
+          AFTER: ${{ inputs.after }}
         run: |
           set -euo pipefail
           if ! python3 -c 'import yaml' 2>/dev/null || ! command -v dpkg-parsechangelog > /dev/null; then
             sudo apt-get update && sudo apt-get install -y python3-yaml dpkg-dev
           fi
+          # A rebuild for a dependency that failed or wasn't approved would just repeat the old build
+          ci/project-config check-published "${CHANNEL}" "${AFTER}"
           matrix_args=()
           [ "${ALL_TARGETS}" = true ] || matrix_args+=(--install-test-only)
           {
@@ -130,15 +141,17 @@ jobs:
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           VERSION: ${{ inputs.version }}
+          CHANGELOG: ${{ inputs.changelog }}
           CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
           args=()
-          if [ -n "${SOURCE_REF}" ]; then
+          if [ -n "${VERSION}" ]; then
             ci/stage-debian "${PROJECT}" "${VERSION}" "${RUNNER_TEMP}/staged" \
-              "Continuous build of ${PROJECT} ${SOURCE_REF:0:7}."
-            args+=(DEBIAN_DIR="${RUNNER_TEMP}/staged/debian" SOURCE_REF="${SOURCE_REF}")
+              "${CHANGELOG:-Continuous build of ${PROJECT} ${SOURCE_REF:0:7}.}"
+            args+=(DEBIAN_DIR="${RUNNER_TEMP}/staged/debian")
           fi
+          [ -z "${SOURCE_REF}" ] || args+=(SOURCE_REF="${SOURCE_REF}")
           make debian-sbuild OOS_PACKAGE="${PROJECT}" CHANNEL="${CHANNEL}" DISTRO=${{ matrix.distro }} DIST=${{ matrix.dist }} ARCH=${{ matrix.arch }} "${args[@]}"
 
       - name: Upload built packages

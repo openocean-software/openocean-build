@@ -80,6 +80,17 @@ class ContinuousHeadsTest(unittest.TestCase):
         run("git", "-C", self.root, "add", ".", env=self.env)
         run("git", "-C", self.root, "commit", "-q", "-m", "projects", env=self.env)
 
+    def publish(self, project, *versions):
+        index = self.apt / "continuous/ubuntu-resolute/dists/resolute/main/binary-amd64/Packages"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        with index.open("a") as f:
+            for version in versions:
+                f.write(f"Package: lib{project}1\nSource: {project}\nVersion: {version}\n\n")
+
+    def version(self, repo):
+        sha = run("git", "-C", repo, "rev-parse", "--short=7", "HEAD", env=self.env).stdout.strip()
+        return f"0+git1.g{sha}-0oos1"
+
     def heads(self, *args):
         result = subprocess.run([str(self.root / "ci" / "continuous-heads"), *args],
                                 capture_output=True, text=True, env=self.env)
@@ -92,7 +103,7 @@ class ContinuousHeadsTest(unittest.TestCase):
         self.commit_build()
         sha = run("git", "-C", repo, "rev-parse", "HEAD", env=self.env).stdout.strip()
         builds, log = self.heads()
-        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git1.g{sha[:7]}-0oos1"}])
+        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git1.g{sha[:7]}-0oos1", "after": [], "changelog": ""}])
         self.assertIn("signed by Maint", log)
 
     def test_unsigned_head_is_skipped(self):
@@ -124,7 +135,7 @@ class ContinuousHeadsTest(unittest.TestCase):
         self.commit_build()
         sha = run("git", "-C", repo, "rev-parse", "feature", env=self.env).stdout.strip()
         builds, log = self.heads()
-        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git2.g{sha[:7]}-0oos1"}])
+        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git2.g{sha[:7]}-0oos1", "after": [], "changelog": ""}])
         self.assertIn("hello: building feature at", log)
 
     def test_version_base_stands_in_for_a_missing_tag(self):
@@ -144,7 +155,7 @@ class ContinuousHeadsTest(unittest.TestCase):
         index.write_text(f"Package: libhello1\nSource: hello\nVersion: 0+git1.g{sha[:7]}-0oos1\n\n")
         self.assertEqual(self.heads()[0], [])
         builds, log = self.heads("--unverified")
-        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git1.g{sha[:7]}-0oos1"}])
+        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git1.g{sha[:7]}-0oos1", "after": [], "changelog": ""}])
         self.assertIn("(unverified)", log)
 
     def test_only_enabled_projects_and_polled_ones_when_polling(self):
@@ -162,6 +173,62 @@ class ContinuousHeadsTest(unittest.TestCase):
         self.project("lib", self.upstream("lib", signed=True))
         self.commit_build()
         self.assertEqual([b["project"] for b in self.heads()[0]], ["lib", "app"])
+
+    def test_published_dependents_are_rebuilt_after_a_new_dependency(self):
+        # lib's head is new; app's and tool's are published, but were built against the old lib.
+        # tool build-depends on lib only through app, so it is rebuilt too, after app.
+        lib = self.upstream("lib", signed=True)
+        app = self.upstream("app", signed=True)
+        tool = self.upstream("tool", signed=True)
+        self.project("lib", lib, push_dispatch=True)
+        self.project("app", app, push_dispatch=True, build_depends=["lib"])
+        self.project("tool", tool, build_depends=["app"])
+        self.commit_build()
+        self.publish("app", self.version(app))
+        self.publish("tool", self.version(tool), self.version(tool) + "+b1")
+        builds, log = self.heads("--project", "lib")
+        lib_build = {"project": "lib", "version": self.version(lib)}
+        app_build = {"project": "app", "version": self.version(app) + "+b1"}
+        self.assertEqual([{k: b[k] for k in ("project", "version", "after")} for b in builds], [
+            dict(lib_build, after=[]),
+            dict(app_build, after=[lib_build]),
+            # The next rebuild number after the published +b1
+            {"project": "tool", "version": self.version(tool) + "+b2", "after": [lib_build, app_build]},
+        ])
+        self.assertEqual(builds[1]["changelog"], f"Rebuild against lib {self.version(lib)}.")
+        self.assertIn("app: rebuilding main at", log)
+
+    def test_an_unpublished_dependent_head_is_built_as_usual(self):
+        lib = self.upstream("lib", signed=True)
+        app = self.upstream("app", signed=True)
+        self.project("lib", lib, push_dispatch=True)
+        self.project("app", app, build_depends=["lib"])
+        self.commit_build()
+        builds = self.heads("--project", "lib")[0]
+        self.assertEqual(builds[1], {"project": "app", "sha": builds[1]["sha"], "version": self.version(app),
+                                     "after": [], "changelog": ""})
+
+    def test_dependents_are_not_rebuilt_without_a_new_dependency(self):
+        lib = self.upstream("lib", signed=True)
+        app = self.upstream("app", signed=True)
+        self.project("lib", lib)
+        self.project("app", app, build_depends=["lib"])
+        self.project("off", self.upstream("off", signed=True), enabled=False, build_depends=["lib"])
+        self.commit_build()
+        self.publish("lib", self.version(lib))
+        self.publish("app", self.version(app))
+        self.assertEqual(self.heads()[0], [])
+        # A new lib rebuilds app, but not "off", which has no continuous builds
+        (self.apt / "continuous/ubuntu-resolute/dists/resolute/main/binary-amd64/Packages").unlink()
+        self.publish("app", self.version(app))
+        self.assertEqual([b["project"] for b in self.heads()[0]], ["lib", "app"])
+
+    def test_unverified_heads_rebuild_nothing(self):
+        lib = self.upstream("lib", signed=True)
+        self.project("lib", lib)
+        self.project("app", self.upstream("app", signed=True), build_depends=["lib"])
+        self.commit_build()
+        self.assertEqual([b["project"] for b in self.heads("--project", "lib", "--unverified")[0]], ["lib"])
 
     def test_requested_project_must_be_enabled(self):
         self.project("off", self.upstream("off", signed=True), enabled=False)

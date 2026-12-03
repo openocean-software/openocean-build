@@ -38,6 +38,18 @@ Every target a project builds, its dependencies must build too; `project-config`
 
 `release.yml` and `continuous.yml` build and publish dependencies first (`ci/project-config order`): a project releasing alongside one of its dependencies waits for the dependency to be published.
 
+Then they rebuild the projects that build-depend on what they published, directly or through another project, so those use the new libraries:
+
+```mermaid
+flowchart LR
+    dccl["dccl 5.2.0-1<br/>released"] --> goby3["goby3 3.8.0-1+b1<br/>rebuilt"] --> netsim["netsim 1.4.0-1+b1<br/>rebuilt"]
+```
+
+- A release to the release channel rebuilds each dependent's released changelog version, from the same tag (`ci/project-config release-plan`). Each rebuild waits for approval like a release. A beta release rebuilds nothing, and a dependent whose changelog version isn't released yet has nothing to rebuild.
+- A continuous build rebuilds each dependent with `continuous.enabled` at its trusted head, `push_dispatch` or not. A head that isn't published yet is just built.
+
+A rebuild that's already published gets a [rebuild version](channels.md#rebuilds). If what it's for failed or wasn't approved, it fails before building.
+
 A pull request can't release a project and a project that build-depends on it together: its checks would build the dependent against the dependency's *old* packages. Release the dependency first, then the dependent in a second pull request. The check fails with which pair to split.
 
 ## External repositories

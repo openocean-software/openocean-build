@@ -4,6 +4,10 @@
 # release.beta_tags, otherwise release. Building and publishing are in
 # build-debian.yml; publishing waits for approval in the channel's GitHub
 # Environment.
+#
+# A project released to the release channel is followed by a rebuild of each
+# released project that build-depends on it, so they use its new libraries:
+# the dependent's changelog version as <version>+b<N>, from the same tag.
 name: Release
 # Started by hand, the run is named after the project; a push keeps the default (the commit title)
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release {0}', inputs.project) || '' }}
@@ -56,28 +60,12 @@ jobs:
           else
             mapfile -t projects < <(git diff --name-only "${BEFORE}" "${GITHUB_SHA}" -- 'projects/*/debian/changelog' 'dependencies/*/debian/changelog' | cut -d/ -f2 | sort -u)
           fi
-          # Dependencies first: the matrix runs one release at a time, in this order
-          if [ ${#projects[@]} -gt 0 ]; then
-            mapfile -t projects < <(ci/project-config order "${projects[@]}" | python3 -c 'import json, sys; print(*json.load(sys.stdin), sep="\n")')
-          fi
-          # Each project's channel comes from its changelog version's upstream tag (or pinned commit).
-          releases=()
-          for project in "${projects[@]}"; do
-            if [ "$(ci/project-config "${project}" get release.enabled)" != true ]; then
-              echo "${project}: release.enabled is false, nothing to release"
-              continue
-            fi
-            channel=$(ci/project-config "${project}" channel)
-            echo "${project} $(ci/project-config "${project}" release-tag) $(ci/project-config "${project}" release-commit) -> ${channel}"
-            releases+=("${project}:${channel}")
-          done
-          echo "releases=$(printf '%s\n' "${releases[@]}" | python3 -c '
-          import json, sys
-          print(json.dumps([dict(zip(("project", "channel"), r.split(":"))) for r in sys.stdin.read().split()]))
-          ')" >> "${GITHUB_OUTPUT}"
+          # Dependencies first, then rebuilds of their dependents: the matrix runs one release at a time, in this order
+          releases=$(ci/project-config release-plan "${projects[@]}")
+          echo "releases=${releases}" >> "${GITHUB_OUTPUT}"
 
   release:
-    name: ${{ matrix.project }} (${{ matrix.channel }})
+    name: ${{ matrix.project }} (${{ matrix.channel }}${{ matrix.changelog != '' && ', rebuild' || '' }})
     needs: projects
     if: needs.projects.outputs.releases != '[]'
     strategy:
@@ -92,4 +80,7 @@ jobs:
       project: ${{ matrix.project }}
       channel: ${{ matrix.channel }}
       publish: true
+      version: ${{ matrix.version }}
+      changelog: ${{ matrix.changelog }}
+      after: ${{ toJSON(matrix.after) }}
     secrets: inherit

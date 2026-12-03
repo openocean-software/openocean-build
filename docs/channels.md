@@ -44,6 +44,10 @@ The changelog version maps to the upstream tag with the project's `upstream.tag_
 
 A continuous build's version is `<nearest tag's version>+git<commits since>.g<commit>-0oos<packaging changes>`, e.g. `0.1.0~beta.1+git3.gabc1234-0oos6`: three commits after the `v0.1.0-beta.1` tag, at commit `abc1234`, with the sixth revision of `projects/<p>/` in this repository. It sorts above that tag's release, and below the next one.
 
+## Rebuilds
+
+A [rebuild](build-dependencies.md#order-and-pull-requests) against a new dependency is the same source as a published version, so it gets a version of its own that sorts just above it, `<version>+b<N>`: `3.8.0-1+b1`, then `3.8.0-1+b2`, and `…-0oos4+b1` for a continuous build. Its changelog entry names what it was rebuilt against.
+
 ## Before publishing
 
 Every build, in every channel, is installed on a clean Ubuntu 26.04 (amd64) system before it's published: first the older versions of its packages already published in that channel (to test upgrading), then the new packages, then the project's `install_test` commands are run in its source tree. Pull requests to this repository run the same build and install test for the projects they change, without publishing.
