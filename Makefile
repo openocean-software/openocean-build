@@ -162,6 +162,9 @@ debian-docker-image: $(DEBIAN_DOCKER_DIR)/Dockerfile
 # minimal chroot, resolves deps with dose3) but closer to how a real
 # archive/buildd would build the package.
 #
+# No -dbgsym packages: they were ~90% of the repositories' size and slowed
+# every publish, and ci/publish-apt drops them anyway.
+#
 # --chroot-mode=schroot is required, not just the default: newer sbuild
 # (e.g. Ubuntu 26.04's) defaults CHROOT_MODE to "unshare" instead, which
 # needs real unprivileged user-namespace support that Docker --privileged
@@ -174,6 +177,7 @@ debian-sbuild: debian-sbuild-docker-image $(DSC_FILE)
 		-v $(DEBIAN_SBUILD_OUTPUT_DIR):/output \
 		-v $(SOURCES_DIR):/sources:ro \
 		-e SBUILD_CONFIG=/sources/sbuild.conf \
+		-e DEB_BUILD_OPTIONS="noautodbgsym $(DEB_BUILD_OPTIONS)" \
 		-w /output \
 		$(DEBIAN_SBUILD_DOCKER_IMAGE) \
 		--verbose \
