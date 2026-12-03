@@ -59,7 +59,7 @@ Conflicts: libgoby-dev, libgoby1-dev, libgoby2-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: libgoby3 (= ${binary:Version}),
+Depends: libgoby3.8 (= ${binary:Version}),
          libboost-dev (>= 1.58~), 
          libboost-system-dev (<< 1.69~) | libboost-dev (>= 1.69~),
          libboost-process-dev (>= 1.86~) | libboost-dev (<< 1.86~),
@@ -88,7 +88,7 @@ Package: goby3-clang-tool
 Section: science
 Architecture: amd64
 Multi-Arch: foreign
-Depends: libgoby3 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Depends: libgoby3.8 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Description: Clang compiler tool (goby_clang_tool) for generating metadata from Goby3 code
  The Goby Underwater Autonomy Project aims to create a unified framework for multiple scientific autonomous marine vehicle collaboration, seamlessly incorporating acoustic, ethernet, wifi, and serial communications. Presently the main thrust of the project is developing a set of robust acoustic networking libraries.
 
@@ -98,13 +98,14 @@ Conflicts: libgoby2-gui-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: libgoby3 (= ${binary:Version}),
+Depends: libgoby3.8 (= ${binary:Version}),
          libgoby3-dev,
          libwt4-dev (>= 4.11.3~)
 Description: Developers' GUI package for the Goby Underwater Autonomy Project
  The Goby Underwater Autonomy Project aims to create a unified framework for multiple scientific autonomous marine vehicle collaboration, seamlessly incorporating acoustic, ethernet, wifi, and serial communications. Presently the main thrust of the project is developing a set of robust acoustic networking libraries.
 
-Package: libgoby3
+# Named after the SONAME (lib*.so.MAJOR.MINOR); rename it and its .install file for each new minor release
+Package: libgoby3.8
 Conflicts: libgoby1, libgoby2
 Section: libs
 Architecture: any
@@ -115,7 +116,7 @@ Description: Libraries for the Goby Underwater Autonomy Project
 
 Package: goby3-apps
 Conflicts: goby1-core, goby2-apps
-Depends: libgoby3 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Depends: libgoby3.8 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Suggests: goby3-zenoh, graphviz
 Section: science
 Architecture: any
@@ -125,7 +126,7 @@ Description: Applications for the Goby Underwater Autonomy Project
 
 Package: goby3-gui
 Conflicts: goby2-gui
-Depends: libgoby3 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Depends: libgoby3.8 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Section: science
 Architecture: any
 Description: GUI Applications for the Goby Underwater Autonomy Project
@@ -171,7 +172,7 @@ Description: Python language support library for the Goby Underwater Autonomy Pr
   This package provides a module for interfacing with the Goby middleware using the Python language, along with goby_gen_cpp, which generates the binding code for a Goby Python application from its interface.yml. Building such an application also needs libgoby3-dev and pybind11-dev.
 
 Package: goby3-test
-Depends: libgoby3 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
+Depends: libgoby3.8 (= ${binary:Version}), ${shlibs:Depends}, ${misc:Depends}
 Section: science
 Architecture: any
 Description: Unit tests for the Goby Underwater Autonomy Project
@@ -183,26 +184,26 @@ Provides: libgoby-moos-dev
 Section: libdevel
 Architecture: any
 Multi-Arch: same
-Depends: libgoby3 (= ${binary:Version}),
-         libgoby3-moos (= ${binary:Version}),
+Depends: libgoby3.8 (= ${binary:Version}),
+         libgoby-moos3.8 (= ${binary:Version}),
          libgoby3-dev,
          libmoos10-dev
 Description: Developers' package for the MOOS middleware connections to the Goby Underwater Autonomy Project
  The Goby Underwater Autonomy Project aims to create a unified framework for multiple scientific autonomous marine vehicle collaboration, seamlessly incorporating acoustic, ethernet, wifi, and serial communications. Presently the main thrust of the project is developing a set of robust acoustic networking libraries.
   This package provides developer headers for the MOOS Middleware (https://github.com/themoos)
 
-Package: libgoby3-moos
+Package: libgoby-moos3.8
 Section: libs
 Architecture: any
 Multi-Arch: same
-Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby3 (= ${binary:Version})
+Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby3.8 (= ${binary:Version})
 Description: MOOS Libraries for the Goby Underwater Autonomy Project
  The Goby Underwater Autonomy Project aims to create a unified framework for multiple scientific autonomous marine vehicle collaboration, seamlessly incorporating acoustic, ethernet, wifi, and serial communications. Presently the main thrust of the project is developing a set of robust acoustic networking libraries.
  This package provides libraries for the MOOS Middleware (https://github.com/themoos)
 
 Package: goby3-moos
 Conflicts: goby1-moos, goby2-moos
-Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby3-moos (= ${binary:Version})
+Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby-moos3.8 (= ${binary:Version})
 Recommends: moosdb10
 Section: science
 Architecture: any
@@ -213,8 +214,8 @@ Description: MOOS Binaries for the Goby Underwater Autonomy Project
 Package: libgoby3-zenoh-dev
 Section: libdevel
 Architecture: amd64 arm64
-Depends: libgoby3 (= ${binary:Version}),
-         libgoby3-zenoh (= ${binary:Version}),
+Depends: libgoby3.8 (= ${binary:Version}),
+         libgoby-zenoh3.8 (= ${binary:Version}),
          libgoby3-dev,
          libzenohc-dev (>= 1.0~),
          libzenohcpp-dev (>= 1.0~)
@@ -222,17 +223,17 @@ Description: Developers' package for the Zenoh transport of the Goby Underwater 
  The Goby Underwater Autonomy Project aims to create a unified framework for multiple scientific autonomous marine vehicle collaboration, seamlessly incorporating acoustic, ethernet, wifi, and serial communications. Presently the main thrust of the project is developing a set of robust acoustic networking libraries.
   This package provides developer headers for the Zenoh transport (https://zenoh.io)
 
-Package: libgoby3-zenoh
+Package: libgoby-zenoh3.8
 Section: libs
 Architecture: amd64 arm64
-Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby3 (= ${binary:Version}),
+Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby3.8 (= ${binary:Version}),
          libzenohc (>= 1.0~)
 Description: Zenoh Libraries for the Goby Underwater Autonomy Project
  The Goby Underwater Autonomy Project aims to create a unified framework for multiple scientific autonomous marine vehicle collaboration, seamlessly incorporating acoustic, ethernet, wifi, and serial communications. Presently the main thrust of the project is developing a set of robust acoustic networking libraries.
  This package provides libraries for the Zenoh transport (https://zenoh.io)
 
 Package: goby3-zenoh
-Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby3-zenoh (= ${binary:Version})
+Depends: ${shlibs:Depends}, ${misc:Depends}, libgoby-zenoh3.8 (= ${binary:Version})
 Section: science
 Architecture: amd64 arm64
 Description: Zenoh Binaries for the Goby Underwater Autonomy Project
