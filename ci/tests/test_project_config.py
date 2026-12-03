@@ -275,6 +275,42 @@ class ProjectConfigTest(ProjectFixture):
         self.assertEqual(project_config.release_conflicts(["a", "c", "d"], root=self.root), [("c", "a")])
         self.assertEqual(project_config.release_conflicts(["b", "d"], root=self.root), [])
 
+    def test_dependents_are_found_through_other_projects_in_build_order(self):
+        self.project("a", "source: git\nbuild_depends:\n  projects: [b]\n")
+        self.project("b", "source: git\nbuild_depends:\n  projects: [c]\n")
+        self.project("c", "source: git\n")
+        self.project("d", "source: git\n")
+        self.assertEqual(project_config.dependents(["c"], root=self.root), ["b", "a"])
+        self.assertEqual(project_config.dependents(["b", "c"], root=self.root), ["a"])
+        self.assertEqual(project_config.dependents(["d"], root=self.root), [])
+
+    def test_rebuild_version_counts_up_from_the_published_rebuilds(self):
+        self.assertEqual(project_config.rebuild_version("1.0-1", set()), "1.0-1")
+        self.assertEqual(project_config.rebuild_version("1.0-1", {"0.9-1"}), "1.0-1")
+        self.assertEqual(project_config.rebuild_version("1.0-1", {"1.0-1"}), "1.0-1+b1")
+        self.assertEqual(project_config.rebuild_version("1.0-1", {"1.0-1", "1.0-1+b1", "1.0-1+b9"}), "1.0-1+b10")
+        # With only a rebuild left (e.g. after channels.*.keep), the version still counts as published
+        self.assertEqual(project_config.rebuild_version("1.0-1", {"1.0-1+b2"}), "1.0-1+b3")
+
+    def test_published_versions_reads_source_packages_from_the_index(self):
+        index = self.root / "apt" / "release/ubuntu-resolute/dists/resolute/main/binary-amd64/Packages"
+        index.parent.mkdir(parents=True)
+        index.write_text("Package: libp1\nSource: p\nVersion: 1.0-1\n\n"
+                         "Package: p-doc\nSource: p (1.0-1+b1)\nVersion: 1.0-1+b1+x\n\n"
+                         "Package: p\nVersion: 0.9-1\n\n"
+                         "Package: other\nSource: q\nVersion: 2.0-1\n")
+        config = self.load(self.project("p", f"source: git\napt_url: file://{self.root / 'apt'}\n"))
+        self.assertEqual(project_config.published_versions(config, "p", "release"), {"0.9-1", "1.0-1", "1.0-1+b1"})
+        self.assertEqual(project_config.published_versions(config, "p", "beta"), set())
+        self.assertEqual(project_config.published_packages(config, "p", "release"), {"libp1", "p-doc", "p"})
+
+    def test_soname_packages_are_the_runtime_library_packages(self):
+        self.project("p", "source: git\n")
+        (self.root / "projects/p/debian/control").write_text(
+            "Source: p\n\nPackage: libp3.8\n\nPackage: libp-moos3.8\n\nPackage: libp3-dev\n\n"
+            "Package: libp10-mit\n\nPackage: libp-common\n\nPackage: p3-apps\n\nPackage: python3-p3\n")
+        self.assertEqual(project_config.soname_packages("p", root=self.root), {"libp3.8", "libp-moos3.8", "libp10-mit"})
+
     def test_build_order_reports_a_cycle(self):
         self.project("a", "source: git\nbuild_depends:\n  projects: [b]\n")
         self.project("b", "source: git\nbuild_depends:\n  projects: [a]\n")
@@ -471,6 +507,73 @@ class DependencyProjectTest(ProjectFixture):
         self.load("member")
         self.assertEqual(project_config.build_order(["member", "dep"], self.root), ["dep", "member"])
 
+
+class ReleasePlanTest(ProjectFixture):
+    """release_plan, with each project's debian/ and a stand-in for the published release channel's index."""
+
+    def released(self, name, version, yaml_text="source: git\n", packages=()):
+        self.project(name, yaml_text)
+        debian = self.root / "projects" / name / "debian"
+        (debian / "changelog").write_text(
+            f"{name} ({version}) trixie; urgency=medium\n\n  * Test.\n\n"
+            " -- T <t@example.org>  Wed, 28 Oct 2026 00:00:00 +0000\n")
+        (debian / "control").write_text(f"Source: {name}\n" + "".join(f"\nPackage: {p}\n" for p in packages))
+
+    def plan(self, projects, published):
+        """published: (binary package, source, version) in the release channel."""
+        stanzas = tuple({"Package": p, "Source": s, "Version": v} for p, s, v in published)
+        return project_config.release_plan(
+            projects, root=self.root, index=lambda config, channel: stanzas if channel == "release" else ())
+
+    def dependents(self):
+        self.released("lib", "2.0.0-1", packages=["liblib2.0", "liblib-dev"])
+        self.released("app", "1.0.0-1", "source: git\nbuild_depends:\n  projects: [lib]\n", packages=["libapp1"])
+        self.released("tool", "3.0.0-1", "source: git\nbuild_depends:\n  projects: [app]\n", packages=["tool"])
+        self.released("other", "1.0.0-1")
+
+    def test_dependents_are_rebuilt_after_a_new_soname(self):
+        # lib's 1.x was liblib1.9: liblib2.0 is new, so app and tool (through app) are rebuilt
+        self.dependents()
+        lib = {"project": "lib", "version": "2.0.0-1"}
+        app = {"project": "app", "version": "1.0.0-1+b1"}
+        published = [("liblib1.9", "lib", "1.9.0-1"), ("libapp1", "app", "1.0.0-1"),
+                     ("tool", "tool", "3.0.0-1"), ("tool", "tool", "3.0.0-1+b1")]
+        self.assertEqual(self.plan(["lib"], published), [
+            {"project": "lib", "channel": "release", "version": "", "after": [], "changelog": ""},
+            {"project": "app", "channel": "release", "version": "1.0.0-1+b1", "after": [lib],
+             "changelog": "Rebuild against lib 2.0.0-1."},
+            {"project": "tool", "channel": "release", "version": "3.0.0-1+b2", "after": [lib, app],
+             "changelog": "Rebuild against lib 2.0.0-1, app 1.0.0-1+b1."},
+        ])
+
+    def test_a_release_with_the_same_soname_rebuilds_nothing(self):
+        self.dependents()
+        published = [("liblib2.0", "lib", "2.0.0~rc1-1"), ("libapp1", "app", "1.0.0-1"), ("tool", "tool", "3.0.0-1")]
+        self.assertEqual([b["project"] for b in self.plan(["lib"], published)], ["lib"])
+
+    def test_unreleased_dependents_and_beta_releases_rebuild_nothing(self):
+        self.released("lib", "2.0.0~beta.1-1", "source: git\nrelease:\n  beta_tags: '-beta\\.[0-9]+$'\n",
+                      packages=["liblib2.0"])
+        self.released("app", "1.0.0-1", "source: git\nbuild_depends:\n  projects: [lib]\n")
+        self.assertEqual([b["channel"] for b in self.plan(["lib"], [("app", "app", "1.0.0-1")])], ["beta"])
+        self.released("lib", "2.0.0-1", packages=["liblib2.0"])
+        # app's changelog version isn't released yet, so there's no release of it to rebuild
+        self.assertEqual([b["project"] for b in self.plan(["lib"], [("app", "app", "0.9.0-1")])], ["lib"])
+
+    def test_dependents_released_alongside_are_built_rather_than_rebuilt(self):
+        self.dependents()
+        self.assertEqual([(b["project"], b["version"]) for b in self.plan(["app", "lib"], [("app", "app", "0.9.0-1")])],
+                         [("lib", ""), ("app", "")])
+
+    def test_check_published_names_what_is_missing(self):
+        self.released("lib", "2.0.0-1")
+        index = lambda config, channel: ({"Package": "liblib2.0", "Source": "lib", "Version": "2.0.0-1"},)
+        project_config.check_published("release", [], root=self.root, index=index)
+        project_config.check_published("release", [{"project": "lib", "version": "2.0.0-1"}],
+                                       root=self.root, index=index)
+        with self.assertRaisesRegex(project_config.ConfigError, "lib 2.0.0-1\\+b1 isn't published in release"):
+            project_config.check_published("release", [{"project": "lib", "version": "2.0.0-1+b1"}],
+                                           root=self.root, index=index)
 
 if __name__ == "__main__":
     unittest.main()

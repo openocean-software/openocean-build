@@ -25,11 +25,21 @@ Usage:
                                             with <dir> seen at <path>)
   project-config order <project>...         JSON list of the projects, each after those it
                                             build-depends on
+  project-config dependents <project>...    JSON list of the projects that build-depend on these,
+                                            directly or through others, in build order
+  project-config release-plan <project>...  JSON list of the release builds for these projects:
+                                            each in its changelog version's channel, then a rebuild
+                                            of each released project that build-depends on one
+                                            released to the release channel with a new SONAME
+  project-config check-published <channel> <builds>
+                                            fails unless each of the JSON list of {project, version}
+                                            is published in the channel
   project-config release-conflicts <project>...
                                             fails if one project build-depends on another,
                                             since both can't be released by one pull request
 """
 
+import functools
 import json
 import re
 import shlex
@@ -276,6 +286,13 @@ def _all_dependencies(project, root=ROOT):
     return seen
 
 
+def dependents(projects, root=ROOT):
+    """The projects that build-depend on any of projects, directly or through others, in build order."""
+    wanted = set(projects)
+    found = [p for p in list_projects(root) if p not in wanted and _all_dependencies(p, root) & wanted]
+    return build_order(found, root)
+
+
 def release_conflicts(projects, root=ROOT):
     """Pairs (dependency, dependent) among projects."""
     return [(dependency, project) for project in sorted(projects) for dependency in sorted(projects)
@@ -284,6 +301,129 @@ def release_conflicts(projects, root=ROOT):
 
 def channel_url(config, channel_name, distro, dist):
     return f"{config['apt_url'].rstrip('/')}/{config['channels'][channel_name]['prefix']}{distro}-{dist}"
+
+
+def index_url(config, channel_name):
+    """The channel's Packages index for the install-test target, which every project builds."""
+    target = config["install_test"]["target"]
+    return (f"{channel_url(config, channel_name, target['distro'], target['dist'])}"
+            f"/dists/{target['dist']}/main/binary-{target['arch']}/Packages")
+
+
+def source_of(fields):
+    """(source package, version) of a Packages stanza; a binNMU's Source names its own version."""
+    source = fields.get("Source") or fields["Package"]
+    match = re.fullmatch(r"(\S+) \((\S+)\)", source)
+    return (match[1], match[2]) if match else (source, fields["Version"])
+
+
+@functools.cache
+def _read_index(url):
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            index = response.read().decode()
+    except urllib.error.HTTPError as e:
+        # S3 behind CloudFront answers 403 for a key that doesn't exist yet
+        if e.code in (403, 404):
+            return ()
+        raise
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, FileNotFoundError):
+            return ()
+        raise
+    stanzas = (dict(re.findall(r"^(\S+): (.*)$", s, re.M)) for s in re.split(r"\n\s*\n", index))
+    return tuple(s for s in stanzas if "Package" in s)
+
+
+def channel_index(config, channel_name):
+    """The stanzas of the channel's install-test target index."""
+    return _read_index(index_url(config, channel_name))
+
+
+def published_versions(config, project, channel_name, index=channel_index):
+    """The versions of project's source package in the channel."""
+    return {source_of(s)[1] for s in index(config, channel_name) if source_of(s)[0] == project}
+
+
+def published_packages(config, project, channel_name, index=channel_index):
+    """The names of the binary packages project's source package has had in the channel."""
+    return {s["Package"] for s in index(config, channel_name) if source_of(s)[0] == project}
+
+
+def soname_packages(project, root=ROOT):
+    """The runtime library packages in debian/control, which are named after their SONAME."""
+    control = (root / project_dir(project, root) / "debian" / "control").read_text()
+    return {p for p in re.findall(r"^Package:\s*(\S+)", control, re.M)
+            if p.startswith("lib") and not re.search(r"-(dev|dbg|doc|common|data|bin|tools)$", p)}
+
+
+def rebuild_version(version, published):
+    """version if neither it nor a rebuild of it is published; otherwise the next binNMU-style rebuild, version+b<N>.
+
+    A rebuild of the same source against newer dependencies needs a version of its own,
+    or it would count as already published and apt wouldn't upgrade to it.
+    """
+    rebuilds = [int(m[1]) for v in published if (m := re.fullmatch(re.escape(version) + r"\+b([0-9]+)", v))]
+    if version not in published and not rebuilds:
+        return version
+    return f"{version}+b{max(rebuilds, default=0) + 1}"
+
+
+def rebuild_changelog(after):
+    return "Rebuild against " + ", ".join(f"{a['project']} {a['version']}" for a in after) + "."
+
+
+def release_plan(projects, root=ROOT, index=channel_index):
+    """The release builds for projects, each after those it build-depends on.
+
+    A project released to the release channel with a new SONAME (a library package from
+    soname_packages that the channel hasn't had) is followed by a rebuild of each released
+    project that build-depends on it, directly or through others, so they use the new library.
+    Rebuilds take the dependent's published changelog version with +b<N> (rebuild_version).
+    A beta release rebuilds nothing: its dependents' release versions stay built against the
+    release channel.
+    """
+    plan, built, new_sonames = [], {}, []
+    for project in build_order(projects, root):
+        config = load(project, root)
+        if not config["release"]["enabled"]:
+            print(f"{project}: release.enabled is false, nothing to release", file=sys.stderr)
+            continue
+        version = upstream_version(project, root)
+        commit = pinned_commit(project, config, version)
+        name = channel(config, version)
+        print(f"{project} {release_tag(config, version)} {commit} -> {name}", file=sys.stderr)
+        plan.append({"project": project, "channel": name, "version": "", "after": [], "changelog": ""})
+        if name != "release":
+            continue
+        built[project] = debian_version(project, root)
+        new = sorted(soname_packages(project, root) - published_packages(config, project, "release", index))
+        if new:
+            print(f"{project}: {', '.join(new)} is new to the release channel, so its dependents are rebuilt",
+                  file=sys.stderr)
+            new_sonames.append(project)
+    for dependent in dependents(new_sonames, root):
+        config = load(dependent, root)
+        if dependent in built or not config["release"]["enabled"]:
+            continue
+        version = debian_version(dependent, root)
+        rebuild = rebuild_version(version, published_versions(config, dependent, "release", index))
+        if rebuild == version:
+            print(f"{dependent}: {version} isn't in the release channel, so there's nothing to rebuild", file=sys.stderr)
+            continue
+        after = [{"project": p, "version": v} for p, v in built.items() if p in _all_dependencies(dependent, root)]
+        plan.append({"project": dependent, "channel": "release", "version": rebuild, "after": after,
+                     "changelog": rebuild_changelog(after)})
+        built[dependent] = rebuild
+    return plan
+
+
+def check_published(channel_name, builds, root=ROOT, index=channel_index):
+    missing = [b for b in builds
+               if b["version"] not in published_versions(load(b["project"], root), b["project"], channel_name, index)]
+    if missing:
+        raise ConfigError(", ".join(f"{b['project']} {b['version']}" for b in missing)
+                          + f" isn't published in {channel_name}: not building against older packages")
 
 
 def published(url, dist):
@@ -370,11 +510,14 @@ def write_sources(sources, directory, mounted_at=None, root=ROOT, resolve_altern
     (directory / "sbuild.conf").write_text("\n".join(conf) + "\n")
 
 
-def upstream_version(project, root=ROOT):
+def debian_version(project, root=ROOT):
     changelog = root / project_dir(project, root) / "debian" / "changelog"
-    version = subprocess.run(["dpkg-parsechangelog", "-l", str(changelog), "-S", "Version"],
-                             check=True, capture_output=True, text=True).stdout.strip()
-    return version.split(":", 1)[-1].rsplit("-", 1)[0]
+    return subprocess.run(["dpkg-parsechangelog", "-l", str(changelog), "-S", "Version"],
+                          check=True, capture_output=True, text=True).stdout.strip()
+
+
+def upstream_version(project, root=ROOT):
+    return debian_version(project, root).split(":", 1)[-1].rsplit("-", 1)[0]
 
 
 def release_tag(config, version):
@@ -472,6 +615,15 @@ def main(argv):
         return
     if argv and argv[0] == "order":
         print(json.dumps(build_order(argv[1:])))
+        return
+    if argv and argv[0] == "dependents":
+        print(json.dumps(dependents(argv[1:])))
+        return
+    if argv and argv[0] == "release-plan":
+        print(json.dumps(release_plan(argv[1:])))
+        return
+    if len(argv) == 3 and argv[0] == "check-published":
+        check_published(argv[1], json.loads(argv[2]))
         return
     if argv and argv[0] == "release-conflicts":
         conflicts = release_conflicts(argv[1:])

@@ -51,6 +51,7 @@ The check fetches the same source the release would. So the upstream tag for a n
 
 - A project with `release.enabled: false` is skipped. Its log says so.
 - Projects are released one at a time, each after the projects it build-depends on.
+- A release to the release channel with a new SONAME is followed by [rebuilds](build-dependencies.md#order-and-pull-requests) of the released projects that build-depend on it.
 - Each release builds every target, install-tests, then waits in the channel's GitHub Environment. The waiting job is named after the project, version and channel. An approver accepts or rejects it there.
 - *Run workflow* in the Actions tab rebuilds and republishes one project's current changelog version, e.g. after a failed run.
 
@@ -63,6 +64,6 @@ Merging changes to a project's packaging without a changelog entry releases noth
 - the project doesn't have `continuous.enabled`. This includes every project in `dependencies/`. Started by hand for such a project, the run fails instead.
 - the run is the 6-hour poll and the project has `continuous.push_dispatch: true`. Those projects are built when their repository is pushed to.
 - the head isn't [trusted](trust.md#continuous-builds-signed-or-merged-heads). The reason is in the run's summary.
-- the head's version is already published. Quiet projects cost a lookup, not a build.
+- the head's version is already published, unless the run builds one of its dependencies: then it's [rebuilt](build-dependencies.md#order-and-pull-requests). Quiet projects cost a lookup, not a build.
 
 The version includes a count of commits to the project's directory in this repository, so a packaging change gives the same head a new version. A polled project rebuilds it at the next poll. A `push_dispatch` project rebuilds it at the next push to its repository, or when the workflow is started by hand.

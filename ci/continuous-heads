@@ -12,9 +12,15 @@ upstream default branch (or continuous.branch) and keeps it if
 --polled-only leaves out projects that notify on each push (continuous.push_dispatch).
 --unverified keeps every head, for a check that builds without publishing.
 
-Prints a JSON list of {"project", "sha", "version"}, each project after those
-it build-depends on. Heads it skips, and why, go to stderr and to
-$GITHUB_STEP_SUMMARY when set.
+A project with continuous.enabled that build-depends on one being built is
+rebuilt too, even if its head is already published, so it uses the new
+libraries: as version+b<N> (project-config rebuild_version), after them.
+
+Prints a JSON list of {"project", "sha", "version", "after", "changelog"}, each
+project after those it build-depends on. "after" lists the {project, version}
+builds of this run that a rebuild is for, which must be published before it
+builds; "changelog" is its changelog entry ("" for the default). Heads it
+skips, and why, go to stderr and to $GITHUB_STEP_SUMMARY when set.
 """
 
 import argparse
@@ -26,8 +32,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,47 +75,15 @@ def github_repo(url):
     return match[1] if match else None
 
 
-def published(config, project, version):
-    """Whether the install-test target's continuous index already lists this project at this version."""
-    target = config["install_test"]["target"]
-    channel = config["channels"]["continuous"]
-    url = (f"{config['apt_url'].rstrip('/')}/{channel['prefix']}{target['distro']}-{target['dist']}"
-           f"/dists/{target['dist']}/main/binary-{target['arch']}/Packages")
-    try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            index = response.read().decode()
-    except urllib.error.HTTPError as e:
-        # S3 behind CloudFront answers 403 for a key that doesn't exist yet
-        if e.code in (403, 404):
-            return False
-        raise
-    except urllib.error.URLError as e:
-        if isinstance(e.reason, FileNotFoundError):
-            return False
-        raise
-    for stanza in re.split(r"\n\s*\n", index):
-        fields = dict(re.findall(r"^(\S+): (.*)$", stanza, re.M))
-        if "Package" in fields and project_config_source(fields) == (project, version):
-            return True
-    return False
-
-
-def project_config_source(fields):
-    source = fields.get("Source") or fields["Package"]
-    match = re.fullmatch(r"(\S+) \((\S+)\)", source)
-    return (match[1], match[2]) if match else (source, fields["Version"])
-
-
-def head_to_build(project, config, workdir, unverified=False):
+def verified_head(project, config, workdir, unverified=False):
+    """(branch, sha, version, how it was verified) of the head to build, or None if it isn't trusted."""
     url = config["upstream"]["git"]
     branch, sha = remote_head(url, config["continuous"].get("branch"))
     clone = workdir / project
     # Commits and tags, but no file contents: enough to verify and to count
     git("clone", "-q", "--filter=blob:none", "--no-checkout", url, str(clone))
     if unverified:
-        version = project_config.continuous_version(project, config, clone, sha)
-        report(f"{project}: {branch} at {sha[:7]} as {version} (unverified)")
-        return {"project": project, "sha": sha, "version": version}
+        return branch, sha, project_config.continuous_version(project, config, clone, sha), "unverified"
     args = []
     repo = github_repo(url)
     if config["continuous"]["accept_github_merges"] and repo:
@@ -122,12 +94,41 @@ def head_to_build(project, config, workdir, unverified=False):
         reason = verified.stderr.strip().splitlines()[0].removeprefix("verify-signature: ")
         report(f"{project}: skipping {branch} at {sha[:7]}: {reason}")
         return None
-    version = project_config.continuous_version(project, config, clone, sha)
-    if published(config, project, version):
-        report(f"{project}: {branch} at {sha[:7]} is already published as {version}")
-        return None
-    report(f"{project}: building {branch} at {sha[:7]} as {version} ({verified.stdout.strip()})")
-    return {"project": project, "sha": sha, "version": version}
+    return branch, sha, project_config.continuous_version(project, config, clone, sha), verified.stdout.strip()
+
+
+def heads_to_build(selected, configs, workdir, unverified=False):
+    candidates = set(selected)
+    if not unverified:
+        candidates |= {p for p in project_config.dependents(selected)
+                       if project_config.load(p)["continuous"]["enabled"]}
+    builds = []
+    for project in project_config.build_order(candidates):
+        config = configs.get(project) or project_config.load(project)
+        dependencies = project_config._all_dependencies(project)
+        after = [{"project": b["project"], "version": b["version"]} for b in builds if b["project"] in dependencies]
+        if project not in selected and not after:
+            continue
+        head = verified_head(project, config, workdir, unverified)
+        if not head:
+            continue
+        branch, sha, version, how = head
+        if unverified:
+            report(f"{project}: {branch} at {sha[:7]} as {version} (unverified)")
+            builds.append({"project": project, "sha": sha, "version": version, "after": [], "changelog": ""})
+            continue
+        rebuild = project_config.rebuild_version(version, project_config.published_versions(config, project, "continuous"))
+        if rebuild == version:
+            report(f"{project}: building {branch} at {sha[:7]} as {version} ({how})")
+            builds.append({"project": project, "sha": sha, "version": version, "after": [], "changelog": ""})
+        elif after:
+            report(f"{project}: rebuilding {branch} at {sha[:7]} as {rebuild} against "
+                   + ", ".join(f"{a['project']} {a['version']}" for a in after))
+            builds.append({"project": project, "sha": sha, "version": rebuild, "after": after,
+                           "changelog": project_config.rebuild_changelog(after)})
+        else:
+            report(f"{project}: {branch} at {sha[:7]} is already published as {version}")
+    return builds
 
 
 def main():
@@ -149,12 +150,8 @@ def main():
     selected = [p for p, c in configs.items() if c["continuous"]["enabled"]
                 and not (args.polled_only and c["continuous"]["push_dispatch"])]
 
-    builds = []
     with tempfile.TemporaryDirectory() as tmp:
-        for project in project_config.build_order(selected):
-            build = head_to_build(project, configs[project], Path(tmp), unverified=args.unverified)
-            if build:
-                builds.append(build)
+        builds = heads_to_build(selected, configs, Path(tmp), unverified=args.unverified)
     print(json.dumps(builds))
 
 
