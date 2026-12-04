@@ -50,4 +50,4 @@ A [rebuild](build-dependencies.md#order-and-pull-requests) against a new depende
 
 ## Before publishing
 
-Every build, in every channel, is installed on a clean Ubuntu 26.04 (amd64) system before it's published: first the older versions of its packages already published in that channel (to test upgrading), then the new packages, then the project's `install_test` commands are run in its source tree. Pull requests to this repository run the same build and install test for the projects they change, without publishing.
+Every build, in every channel, is installed on a clean Ubuntu 26.04 (amd64) system before it's published: first the older versions of its packages already published in that channel (to test upgrading, if they can still be installed), then the new packages, then the project's `install_test` commands are run in its source tree. Pull requests to this repository run the same build and install test for the projects they change, without publishing.
