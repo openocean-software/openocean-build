@@ -152,10 +152,12 @@ class ContinuousHeadsTest(unittest.TestCase):
         sha = run("git", "-C", repo, "rev-parse", "HEAD", env=self.env).stdout.strip()
         index = self.apt / "continuous/ubuntu-resolute/dists/resolute/main/binary-amd64/Packages"
         index.parent.mkdir(parents=True)
-        index.write_text(f"Package: libhello1\nSource: hello\nVersion: 0+git1.g{sha[:7]}-0oos1\n\n")
+        index.write_text(f"Package: libhello1\nSource: hello\nVersion: 0+git1.g{sha[:7]}-0oos1\n\n"
+                         f"Package: libhello1\nSource: hello\nVersion: 0+git1.g{sha[:7]}-0oos1+b1\n\n")
         self.assertEqual(self.heads()[0], [])
         builds, log = self.heads("--unverified")
-        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git1.g{sha[:7]}-0oos1", "after": [], "changelog": ""}])
+        # Above the published rebuild, so the install test upgrades from it rather than failing as older
+        self.assertEqual(builds, [{"project": "hello", "sha": sha, "version": f"0+git1.g{sha[:7]}-0oos1+b2", "after": [], "changelog": ""}])
         self.assertIn("(unverified)", log)
 
     def test_only_enabled_projects_and_polled_ones_when_polling(self):
