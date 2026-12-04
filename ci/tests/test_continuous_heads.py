@@ -85,7 +85,10 @@ class ContinuousHeadsTest(unittest.TestCase):
         index.parent.mkdir(parents=True, exist_ok=True)
         with index.open("a") as f:
             for version in versions:
-                f.write(f"Package: lib{project}1\nSource: {project}\nVersion: {version}\n\n")
+                # As dpkg writes it: a rebuild's Source names the version without +b<N>
+                source = re.sub(r"\+b[0-9]+$", "", version)
+                source = project if source == version else f"{project} ({source})"
+                f.write(f"Package: lib{project}1\nSource: {source}\nVersion: {version}\n\n")
 
     def version(self, repo):
         sha = run("git", "-C", repo, "rev-parse", "--short=7", "HEAD", env=self.env).stdout.strip()
@@ -153,7 +156,7 @@ class ContinuousHeadsTest(unittest.TestCase):
         index = self.apt / "continuous/ubuntu-resolute/dists/resolute/main/binary-amd64/Packages"
         index.parent.mkdir(parents=True)
         index.write_text(f"Package: libhello1\nSource: hello\nVersion: 0+git1.g{sha[:7]}-0oos1\n\n"
-                         f"Package: libhello1\nSource: hello\nVersion: 0+git1.g{sha[:7]}-0oos1+b1\n\n")
+                         f"Package: libhello1\nSource: hello (0+git1.g{sha[:7]}-0oos1)\nVersion: 0+git1.g{sha[:7]}-0oos1+b1\n\n")
         self.assertEqual(self.heads()[0], [])
         builds, log = self.heads("--unverified")
         # Above the published rebuild, so the install test upgrades from it rather than failing as older

@@ -295,8 +295,9 @@ class ProjectConfigTest(ProjectFixture):
     def test_published_versions_reads_source_packages_from_the_index(self):
         index = self.root / "apt" / "release/ubuntu-resolute/dists/resolute/main/binary-amd64/Packages"
         index.parent.mkdir(parents=True)
+        # dpkg writes a rebuild's (binNMU's) Source with the version it was rebuilt from, without +b1
         index.write_text("Package: libp1\nSource: p\nVersion: 1.0-1\n\n"
-                         "Package: p-doc\nSource: p (1.0-1+b1)\nVersion: 1.0-1+b1+x\n\n"
+                         "Package: p-doc\nSource: p (1.0-1)\nVersion: 1.0-1+b1\n\n"
                          "Package: p\nVersion: 0.9-1\n\n"
                          "Package: other\nSource: q\nVersion: 2.0-1\n")
         config = self.load(self.project("p", f"source: git\napt_url: file://{self.root / 'apt'}\n"))
@@ -537,7 +538,7 @@ class ReleasePlanTest(ProjectFixture):
         lib = {"project": "lib", "version": "2.0.0-1"}
         app = {"project": "app", "version": "1.0.0-1+b1"}
         published = [("liblib1.9", "lib", "1.9.0-1"), ("libapp1", "app", "1.0.0-1"),
-                     ("tool", "tool", "3.0.0-1"), ("tool", "tool", "3.0.0-1+b1")]
+                     ("tool", "tool", "3.0.0-1"), ("tool", "tool (3.0.0-1)", "3.0.0-1+b1")]
         self.assertEqual(self.plan(["lib"], published), [
             {"project": "lib", "channel": "release", "version": "", "after": [], "changelog": ""},
             {"project": "app", "channel": "release", "version": "1.0.0-1+b1", "after": [lib],
