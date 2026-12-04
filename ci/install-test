@@ -86,8 +86,14 @@ if [ -n "${repo_url}" ]; then
         fi
     done
     if [ ${#older[@]} -gt 0 ]; then
-        echo "Installing the published ${older[*]} before upgrading"
-        apt-get install -y "${older[@]}"
+        # A dependency published under a new SONAME replaces its old library, which these may still need
+        if apt-get install -s -y "${older[@]}" > /tmp/apt-older.log 2>&1; then
+            echo "Installing the published ${older[*]} before upgrading"
+            apt-get install -y "${older[@]}"
+        else
+            cat /tmp/apt-older.log
+            echo "::warning::The published ${older[*]} can't be installed; skipping the upgrade check"
+        fi
     fi
 fi
 

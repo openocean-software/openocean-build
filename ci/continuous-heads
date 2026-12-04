@@ -10,7 +10,8 @@ upstream default branch (or continuous.branch) and keeps it if
     request in the web UI (with continuous.accept_github_merges), and
   - its continuous version isn't published yet.
 --polled-only leaves out projects that notify on each push (continuous.push_dispatch).
---unverified keeps every head, for a check that builds without publishing.
+--unverified keeps every head, for a check that builds without publishing; a
+head that's published is given the next rebuild version, so it upgrades.
 
 A project with continuous.enabled that build-depends on one being built is
 rebuilt too, even if its head is already published, so it uses the new
@@ -114,6 +115,8 @@ def heads_to_build(selected, configs, workdir, unverified=False):
             continue
         branch, sha, version, how = head
         if unverified:
+            # Above any published build of this head, which the install test upgrades from
+            version = project_config.rebuild_version(version, project_config.published_versions(config, project, "continuous"))
             report(f"{project}: {branch} at {sha[:7]} as {version} (unverified)")
             builds.append({"project": project, "sha": sha, "version": version, "after": [], "changelog": ""})
             continue

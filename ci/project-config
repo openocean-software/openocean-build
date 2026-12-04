@@ -311,10 +311,8 @@ def index_url(config, channel_name):
 
 
 def source_of(fields):
-    """(source package, version) of a Packages stanza; a binNMU's Source names its own version."""
-    source = fields.get("Source") or fields["Package"]
-    match = re.fullmatch(r"(\S+) \((\S+)\)", source)
-    return (match[1], match[2]) if match else (source, fields["Version"])
+    """The source package of a Packages stanza."""
+    return (fields.get("Source") or fields["Package"]).split(" ")[0]
 
 
 @functools.cache
@@ -341,13 +339,16 @@ def channel_index(config, channel_name):
 
 
 def published_versions(config, project, channel_name, index=channel_index):
-    """The versions of project's source package in the channel."""
-    return {source_of(s)[1] for s in index(config, channel_name) if source_of(s)[0] == project}
+    """The versions of the builds of project in the channel.
+
+    Binary versions, not source ones: a rebuild's Source names the version without its +b<N>.
+    """
+    return {s["Version"] for s in index(config, channel_name) if source_of(s) == project}
 
 
 def published_packages(config, project, channel_name, index=channel_index):
     """The names of the binary packages project's source package has had in the channel."""
-    return {s["Package"] for s in index(config, channel_name) if source_of(s)[0] == project}
+    return {s["Package"] for s in index(config, channel_name) if source_of(s) == project}
 
 
 def soname_packages(project, root=ROOT):
